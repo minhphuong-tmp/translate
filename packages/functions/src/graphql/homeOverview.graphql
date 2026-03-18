@@ -1,0 +1,14 @@
+query HomeOverview {
+  productsCount {
+    count
+  }
+  collectionsCount {
+    count
+  }
+  shop {
+    name
+    primaryDomain {
+      url
+    }
+  }
+}

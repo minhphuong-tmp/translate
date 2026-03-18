@@ -40,6 +40,21 @@ export default class ApiManager {
   }
 
   /**
+   * Fetch published locales for storefront
+   */
+  async getLocales() {
+    if (!this.shopDomain) return null;
+    try {
+      const url = `${this.apiUrl}/clientApi/locales?shopifyDomain=${this.shopDomain}`;
+      const response = await makeRequest(url);
+      return response;
+    } catch (error) {
+      console.error('[Avada] Failed to fetch locales:', error);
+      return null;
+    }
+  }
+
+  /**
    * Track an event (e.g., widget displayed, clicked)
    */
   async trackEvent(eventType, eventData = {}) {

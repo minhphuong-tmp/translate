@@ -1,17 +1,17 @@
-import {SettingsIcon, ShareIcon} from '@shopify/polaris-icons';
+import {SettingsIcon, GlobeIcon, ClockIcon} from '@shopify/polaris-icons';
 
 const menuIcons = [
   {
-    icon: ShareIcon,
-    destination: '/samples'
+    icon: GlobeIcon,
+    destination: '/embed/language'
+  },
+  {
+    icon: ClockIcon,
+    destination: '/embed/history'
   },
   {
     icon: SettingsIcon,
-    destination: '/settings'
-  },
-  {
-    icon: SettingsIcon,
-    destination: '/optional-scopes'
+    destination: '/embed/settings'
   }
 ];
 

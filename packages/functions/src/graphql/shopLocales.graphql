@@ -1,0 +1,8 @@
+query ShopLocales {
+  shopLocales {
+    locale
+    name
+    primary
+    published
+  }
+}

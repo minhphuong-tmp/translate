@@ -1,0 +1,81 @@
+.Home {
+  &__Welcome {
+    padding: 16px;
+  }
+
+  &__SectionHeader {
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--p-color-border-subdued);
+
+    &-Icon {
+      background: rgba(255, 255, 255, 0.4);
+      padding: 4px;
+      border-radius: 4px;
+      display: flex;
+    }
+  }
+
+  &__LangHeader {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--p-color-border-subdued);
+    background: var(--p-color-bg-surface-secondary);
+  }
+
+  &__Spacer {
+    width: 250px;
+  }
+
+  &__Item {
+    padding: 12px 16px;
+
+    &--border {
+      border-bottom: 1px solid var(--p-color-border-subdued);
+    }
+  }
+
+  &__CatItem {
+    padding: 12px 16px;
+
+    &--border {
+      border-bottom: 1px solid var(--p-color-border-subdued);
+    }
+  }
+
+  &__CatIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__ProductPlaceholder {
+    width: 40px;
+    height: 40px;
+    background: var(--p-color-bg-surface-secondary);
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  // Danh sách products/collections — chiều cao cố định, scroll bên trong
+  &__ItemList {
+    height: 280px;
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    // Custom scrollbar style
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+    &::-webkit-scrollbar-track {
+      background: var(--p-color-bg-surface-secondary);
+    }
+    &::-webkit-scrollbar-thumb {
+      background: var(--p-color-border);
+      border-radius: 3px;
+    }
+  }
+}

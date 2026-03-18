@@ -13,7 +13,7 @@ import {
  * @documentation
  *
  * Repository Pattern Guidelines:
- * - One repository connects to ONE collection only
+ * - One repository connects to ONE collection: getCollection() only
  * - All queries MUST be scoped by shopId (multi-tenant)
  * - Use paginateQuery for list operations with pagination
  * - Use prepareDoc to format Firestore documents
@@ -21,9 +21,18 @@ import {
  * - Use batch operations for 500+ documents
  */
 
-const firestore = new Firestore();
-/** @type {CollectionReference} */
-const collection = firestore.collection('samples');
+let _firestore = null;
+let _collectionRef = null;
+
+function getFirestore() {
+  if (!_firestore) _firestore = new Firestore();
+  return _firestore;
+}
+
+function getCollection() {
+  if (!_collectionRef) _collectionRef = getFirestore().collection('samples');
+  return _collectionRef;
+}
 
 // ============================================================================
 // READ OPERATIONS
@@ -39,7 +48,7 @@ const collection = firestore.collection('samples');
  */
 export async function getSampleById(id, shopId) {
   try {
-    const doc = await collection.doc(id).get();
+    const doc = await getCollection().doc(id).get();
     if (!doc.exists) {
       return null;
     }
@@ -81,7 +90,7 @@ export async function getSampleList({shopId, query = {}, pickedFields = []}) {
     const {order, status, type} = query;
 
     // Always start with shopId filter (multi-tenant requirement)
-    let queriedRef = collection.where('shopId', '==', shopId);
+    let queriedRef = getCollection().where('shopId', '==', shopId);
 
     // Apply optional filters
     if (status) {
@@ -98,7 +107,7 @@ export async function getSampleList({shopId, query = {}, pickedFields = []}) {
     // Use paginateQuery for cursor-based pagination
     return await paginateQuery({
       queriedRef,
-      collection,
+      collection: getCollection(),
       query,
       pickedFields
     });
@@ -125,7 +134,7 @@ export async function getSamplesByIds(shopId, ids) {
   if (!ids?.length) return [];
 
   return await getByIds({
-    collection,
+    collection: getCollection(),
     ids,
     filters: {shopId}
   });
@@ -140,7 +149,7 @@ export async function getSamplesByIds(shopId, ids) {
  */
 export async function getAllSamples(shopId) {
   try {
-    const docs = await collection.where('shopId', '==', shopId).get();
+    const docs = await getCollection().where('shopId', '==', shopId).get();
 
     return docs.docs.map(doc => prepareDoc({doc}));
   } catch (e) {
@@ -183,7 +192,7 @@ export async function createSample(shopId, data) {
       updatedAt: now
     };
 
-    const docRef = await collection.add(docData);
+    const docRef = await getCollection().add(docData);
 
     return {
       success: true,
@@ -213,7 +222,7 @@ export async function createSampleWithId(id, shopId, data) {
       updatedAt: now
     };
 
-    await collection.doc(id).set(docData);
+    await getCollection().doc(id).set(docData);
 
     return {
       success: true,
@@ -252,7 +261,7 @@ export async function updateSampleById(id, shopId, data) {
     delete updateData.shopId;
     delete updateData.createdAt;
 
-    await collection.doc(id).update(updateData);
+    await getCollection().doc(id).update(updateData);
 
     return {
       success: true,
@@ -279,7 +288,7 @@ export async function updateSampleWithFieldValue(id, shopId, updates) {
       return {success: false, error: 'Document not found or access denied'};
     }
 
-    await collection.doc(id).update({
+    await getCollection().doc(id).update({
       ...updates,
       updatedAt: FieldValue.serverTimestamp()
     });
@@ -321,7 +330,7 @@ export async function deleteSampleById(id, shopId) {
       return {success: false, error: 'Document not found or access denied'};
     }
 
-    await collection.doc(id).delete();
+    await getCollection().doc(id).delete();
 
     return {success: true};
   } catch (e) {
@@ -352,7 +361,7 @@ export async function batchCreateSamples(shopId, items) {
       updatedAt: now
     }));
 
-    await batchCreate({firestore, collection, data});
+    await batchCreate({firestore: getFirestore(), collection: getCollection(), data});
 
     return {success: true, count: items.length};
   } catch (e) {
@@ -371,7 +380,7 @@ export async function batchCreateSamples(shopId, items) {
  */
 export async function batchUpdateSamplesByQuery(shopId, filter, updateData) {
   try {
-    let queriedRef = collection.where('shopId', '==', shopId);
+    let queriedRef = getCollection().where('shopId', '==', shopId);
 
     // Apply filters
     Object.entries(filter).forEach(([field, value]) => {
@@ -383,7 +392,7 @@ export async function batchUpdateSamplesByQuery(shopId, filter, updateData) {
       return {success: true, count: 0};
     }
 
-    await batchUpdate(firestore, snapshot.docs, {
+    await batchUpdate(getFirestore(), snapshot.docs, {
       ...updateData,
       updatedAt: new Date()
     });
@@ -404,7 +413,7 @@ export async function batchUpdateSamplesByQuery(shopId, filter, updateData) {
  */
 export async function batchDeleteSamplesByQuery(shopId, filter) {
   try {
-    let queriedRef = collection.where('shopId', '==', shopId);
+    let queriedRef = getCollection().where('shopId', '==', shopId);
 
     Object.entries(filter).forEach(([field, value]) => {
       queriedRef = queriedRef.where(field, '==', value);
@@ -415,7 +424,7 @@ export async function batchDeleteSamplesByQuery(shopId, filter) {
       return {success: true, count: 0};
     }
 
-    await batchDelete(firestore, snapshot.docs);
+    await batchDelete(getFirestore(), snapshot.docs);
 
     return {success: true, count: snapshot.size};
   } catch (e) {
@@ -447,7 +456,7 @@ export async function deleteAllSamplesForShop(shopId) {
  */
 export async function countSamples(shopId, filter = {}) {
   try {
-    let queriedRef = collection.where('shopId', '==', shopId);
+    let queriedRef = getCollection().where('shopId', '==', shopId);
 
     Object.entries(filter).forEach(([field, value]) => {
       queriedRef = queriedRef.where(field, '==', value);
@@ -472,7 +481,7 @@ export async function countSamples(shopId, filter = {}) {
  */
 export async function isSampleFieldUnique(shopId, field, value, excludeId = null) {
   try {
-    const docs = await collection
+    const docs = await getCollection()
       .where('shopId', '==', shopId)
       .where(field, '==', value)
       .limit(1)

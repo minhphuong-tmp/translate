@@ -1,9 +1,16 @@
 import {Firestore} from '@google-cloud/firestore';
 import {getOrderBy, paginateQuery} from '@functions/repositories/helper';
 
-const firestore = new Firestore();
-/** @type {CollectionReference} */
-const collection = firestore.collection('subscriptions');
+let firestore = null;
+let collectionRef = null;
+
+function getCollection() {
+  if (!firestore) {
+    firestore = new Firestore();
+    collectionRef = firestore.collection('subscriptions');
+  }
+  return collectionRef;
+}
 
 /**
  * @param shopId
@@ -13,9 +20,9 @@ const collection = firestore.collection('subscriptions');
 export async function getSubscriptions(shopId, query = {}) {
   const {sortField, direction} = getOrderBy(query.sort);
 
-  const queriedRef = collection.where('shopId', '==', shopId).orderBy(sortField, direction);
+  const queriedRef = getCollection().where('shopId', '==', shopId).orderBy(sortField, direction);
 
-  return paginateQuery({queriedRef, collection, query});
+  return paginateQuery({queriedRef, collection: getCollection(), query});
 }
 
 /**
@@ -24,7 +31,7 @@ export async function getSubscriptions(shopId, query = {}) {
  * @returns {Promise<string>}
  */
 export async function addSubscription(shopId, data) {
-  const created = await collection.add({
+  const created = await getCollection().add({
     ...data,
     shopId,
     createdAt: new Date(),
@@ -40,7 +47,7 @@ export async function addSubscription(shopId, data) {
  * @returns {Promise<void>}
  */
 export async function updateSubscription(id, data) {
-  await collection.doc(id).update({
+  await getCollection().doc(id).update({
     ...data,
     updatedAt: new Date()
   });
@@ -51,5 +58,5 @@ export async function updateSubscription(id, data) {
  * @returns {Promise<void>}
  */
 export async function deleteSubscription(id) {
-  await collection.doc(id).delete();
+  await getCollection().doc(id).delete();
 }

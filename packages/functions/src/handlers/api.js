@@ -1,4 +1,5 @@
 import App from 'koa';
+
 import createErrorHandler from '@functions/middleware/errorHandler';
 import * as errorService from '@functions/services/errorService';
 import apiRouter from '@functions/routes/api';
@@ -23,6 +24,22 @@ render(api, {
   viewExt: 'html'
 });
 api.use(createErrorHandler());
+
+// Parse JSON/form body & Disable HTTP Caching
+// In Firebase Functions, the raw body stream is already consumed and parsed into `ctx.req.body` by Firebase.
+// `koaBody` will crash with "stream is not readable" if it tries to read the stream again.
+// We just map the already-parsed body to Koa's `ctx.request.body`.
+api.use(async (ctx, next) => {
+  ctx.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  ctx.set('Pragma', 'no-cache');
+  ctx.set('Expires', '0');
+
+  if (ctx.req.body) {
+    ctx.request.body = ctx.req.body;
+  }
+  await next();
+});
+
 api.use(
   verifyEmbedRequest({
     returnHeader: true,
@@ -64,7 +81,9 @@ api.use(
     }
   })
 );
+
 const router = apiRouter(true);
+
 // Register all routes for the application
 api.use(router.allowedMethods());
 api.use(router.routes());

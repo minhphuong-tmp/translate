@@ -1,0 +1,14 @@
+mutation ShopLocaleEnable($locale: String!) {
+  shopLocaleEnable(locale: $locale) {
+    shopLocale {
+      locale
+      name
+      published
+      primary
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}

@@ -9,7 +9,7 @@
  */
 
 import {render} from 'preact';
-import SampleWidget from './components/SampleWidget/SampleWidget';
+import LanguageSwitcher from './components/LanguageSwitcher/LanguageSwitcher';
 import ApiManager from './managers/ApiManager';
 import {insertAfter, findTargetElement} from './helpers/dom';
 
@@ -18,13 +18,14 @@ import {insertAfter, findTargetElement} from './helpers/dom';
  */
 async function init() {
   try {
-    // 1. Get data from API (or use window data from Liquid)
+    // 1. Get locales from API
     const apiManager = new ApiManager();
-    const data = await apiManager.getWidgetData();
+    const localesResponse = await apiManager.getLocales();
 
-    // Skip if no data or disabled
-    if (!data || !data.enabled) {
-      console.log('[Avada] Widget disabled or no data');
+    // Skip if no locales
+    const locales = localesResponse?.data?.locales;
+    if (!locales || locales.length === 0) {
+      console.log('[Avada] No published locales found');
       return;
     }
 
@@ -32,15 +33,12 @@ async function init() {
     const container = createContainer();
 
     // 3. Insert container into DOM
-    const targetEl = findTargetElement(data.settings?.position || 'body-start');
-    if (targetEl) {
-      insertAfter(container, targetEl);
-    }
+    document.body.appendChild(container);
 
     // 4. Render Preact component
-    render(<SampleWidget data={data} />, container);
+    render(<LanguageSwitcher locales={locales} />, container);
 
-    console.log('[Avada] Widget initialized');
+    console.log('[Avada] Language Switcher initialized with ' + locales.length + ' locales');
   } catch (error) {
     console.error('[Avada] Failed to initialize widget:', error);
   }

@@ -1,0 +1,44 @@
+.Language {
+  &__ToggleSwitch {
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    display: inline-block;
+
+    &--checked {
+      background-color: var(--p-color-bg-surface-success);
+      border: none;
+    }
+
+    &--unchecked {
+      background-color: var(--p-color-bg-surface-secondary);
+      border: 1px solid var(--p-color-border-subdued);
+    }
+
+    &-Knob {
+      width: 16px;
+      height: 16px;
+      background-color: var(--p-color-bg-surface);
+      border-radius: 50%;
+      position: absolute;
+      top: 1px;
+      transition: left 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+
+      &--checked {
+        left: 18px;
+      }
+
+      &--unchecked {
+        left: 1px;
+      }
+    }
+  }
+  
+  &__CurrencyRow {
+    padding-left: 28px;
+  }
+}

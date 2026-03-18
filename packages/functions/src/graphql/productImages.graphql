@@ -1,0 +1,11 @@
+query ProductImages($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Product {
+      id
+      featuredImage {
+        url(transform: { maxWidth: 60, maxHeight: 60, crop: CENTER })
+        altText
+      }
+    }
+  }
+}

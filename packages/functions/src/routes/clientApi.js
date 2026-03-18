@@ -6,7 +6,7 @@ const router = new Router({
 });
 
 // Add your client API routes here
-// Example: router.get('/data', clientApiController.getData);
+router.get('/locales', clientApiController.getLocales);
 router.get('/health', clientApiController.health);
 
 export default router;

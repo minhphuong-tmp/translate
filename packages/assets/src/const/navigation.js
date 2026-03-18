@@ -1,19 +1,15 @@
 export const navigationLinks = [
   {
-    label: 'Samples',
-    destination: '/samples'
+    label: 'Custom Translation',
+    destination: '/custom-translation'
+  },
+  {
+    label: 'History',
+    destination: '/history'
   },
   {
     label: 'Settings',
     destination: '/settings'
-  },
-  {
-    label: 'Tables',
-    destination: '/tables'
-  },
-  {
-    label: 'Optional Scopes',
-    destination: '/optional-scopes'
   }
 ].map(item => ({
   ...item,
