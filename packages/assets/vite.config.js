@@ -15,8 +15,8 @@ require('dotenv').config({path: path.resolve(__dirname, environmentPath)}); // r
 const host = process.env.HOST ? process.env.HOST.replace(/https?:\/\//, '') : localhost;
 const isEmbed = process.env.IS_EMBEDDED_APP === 'yes';
 const templateOutFile = isEmbed ? 'embed-template.html' : 'standalone.html';
-const fePort = process.env.FRONTEND_PORT || 3000 + APP_PORT; // vite server port
-const bePort = process.env.BACKEND_PORT || 5000 + APP_PORT; // hosting/API port
+const fePort = process.env.FRONTEND_PORT || 3100 + APP_PORT; // vite server port
+const bePort = process.env.BACKEND_PORT || 5100 + APP_PORT; // hosting/API port
 
 const [sslKey, sslCert] = ['ssl.key', 'ssl.crt'].map(file => {
   try {
@@ -70,7 +70,7 @@ if (!isProduction && shopifyApiKey) {
       VITE_SHOPIFY_API_KEY: shopifyApiKey
     });
   } catch (e) {
-    console.error('Error changing the env file');
+    console.error('Error changing the env file', e);
   }
 }
 
@@ -79,12 +79,13 @@ if (!isProduction && shopifyApiKey) {
  * @param file
  */
 function updateThemeAppExtFile(file) {
-  const fileContent = fs.readFileSync(file, 'utf8');
+  const absolutePath = path.resolve(__dirname, file);
+  if (!fs.existsSync(absolutePath)) return;
+  const fileContent = fs.readFileSync(absolutePath, 'utf8');
   const regex = /const BASE_URL\s*=\s*(['"`])(.*?)\1/;
   const url = `${process.env.HOST}/scripttag`;
   const updatedContent = fileContent.replace(regex, `const BASE_URL = '${url}'`);
-  // write everything back to the file system
-  fs.writeFileSync(file, updatedContent);
+  fs.writeFileSync(absolutePath, updatedContent);
 }
 
 /**
@@ -93,19 +94,16 @@ function updateThemeAppExtFile(file) {
  * @param data
  */
 function updateEnvFile(file, data) {
-  const ENV_VARS = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  const absolutePath = path.resolve(__dirname, file);
+  if (!fs.existsSync(absolutePath)) return;
+  const ENV_VARS = fs.readFileSync(absolutePath, 'utf8').split(/\r?\n/);
   const keys = Object.keys(data);
   for (const key of keys) {
-    // find the env we want based on the key
-    const target = ENV_VARS.indexOf(ENV_VARS.find(line => line.match(new RegExp(key))));
-    const replaceIndex = target === -1 ? ENV_VARS.length - 1 : target;
-
-    // replace the key/value with the new value
+    const target = ENV_VARS.indexOf(ENV_VARS.find(line => line.match(new RegExp(`^${key}=`))));
+    const replaceIndex = target === -1 ? ENV_VARS.length : target;
     ENV_VARS[replaceIndex] = `${key}=${data[key]}`;
   }
-
-  // write everything back to the file system
-  fs.writeFileSync(file, ENV_VARS.join(os.EOL));
+  fs.writeFileSync(absolutePath, ENV_VARS.join(os.EOL));
 }
 
 /** @type {ProxyOptions} */

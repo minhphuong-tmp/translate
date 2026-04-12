@@ -1,5 +1,5 @@
-import {Firestore} from '@google-cloud/firestore';
-import {formatDateFields} from '@avada/firestore-utils';
+import { Firestore } from '@google-cloud/firestore';
+import { formatDateFields } from '@avada/firestore-utils';
 
 let firestore = null;
 let collectionRef = null;
@@ -18,8 +18,10 @@ function getCollection() {
  * @returns {Promise<any>}
  */
 export async function getShopById(id) {
-  const doc = await getCollection().doc(id).get();
-  return {id: doc.id, ...formatDateFields(doc.data())};
+  const doc = await getCollection()
+    .doc(id)
+    .get();
+  return { id: doc.id, ...formatDateFields(doc.data()) };
 }
 
 /**
@@ -30,10 +32,17 @@ export async function getShopById(id) {
  * @returns {Promise<Shop|null>}
  */
 export async function getShopByShopifyDomain(shopifyDomain) {
+  if (!shopifyDomain) return null;
   try {
+    const doc = await getCollection()
+      .doc(shopifyDomain)
+      .get();
+    if (doc.exists) {
+      return { id: doc.id, ...doc.data() };
+    }
     return await getShopByField(shopifyDomain, 'shopifyDomain');
   } catch (error) {
-    console.error('Error getting shop by Shopify domain:', error);
+    console.error(error);
     return null;
   }
 }
@@ -56,5 +65,5 @@ export async function getShopByField(value, field = 'shopifyDomain') {
   }
 
   const doc = docs.docs[0];
-  return {id: doc.id, ...formatDateFields(doc.data())};
+  return { id: doc.id, ...formatDateFields(doc.data()) };
 }

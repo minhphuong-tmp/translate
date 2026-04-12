@@ -9,6 +9,8 @@ import firebase from 'firebase-admin';
 import appConfig from '@functions/config/app';
 import shopifyOptionalScopes from '@functions/config/shopifyOptionalScopes';
 
+
+
 if (firebase.apps.length === 0) {
   firebase.initializeApp();
 }
@@ -45,6 +47,13 @@ app.use(
     },
     hostName: appConfig.baseUrl,
     isEmbeddedApp: true,
+    afterAuth: async ctx => {
+      const {shop, accessToken} = ctx.state.shopify || {};
+      if (shop && accessToken) {
+
+        ctx.redirect(`/?shop=${shop}`);
+      }
+    },
     afterThemePublish: ctx => {
       // Publish assets when theme is published or changed here
       return (ctx.body = {

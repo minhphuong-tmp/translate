@@ -5,12 +5,12 @@ import * as errorService from '@functions/services/errorService';
 import apiRouter from '@functions/routes/api';
 import render from 'koa-ejs';
 import path from 'path';
-import {verifyEmbedRequest} from '@avada/core';
+import { verifyEmbedRequest } from '@avada/core';
 import shopifyConfig from '@functions/config/shopify';
 import appConfig from '@functions/config/app';
 import shopifyOptionalScopes from '@functions/config/shopifyOptionalScopes';
-import {publishTopicAsync} from '@functions/helpers/pubsub/publishTopic';
-import {getShopByField, getShopByShopifyDomain} from '@functions/repositories/shopRepository';
+import { publishTopicAsync } from '@functions/helpers/pubsub/publishTopic';
+import { getShopByField, getShopByShopifyDomain } from '@functions/repositories/shopRepository';
 
 // Initialize all demand configuration for an application
 const api = new App();
@@ -40,6 +40,19 @@ api.use(async (ctx, next) => {
   await next();
 });
 
+// Polyfill for Shopify App Bridge 4: Missing or Expired sessions crash verifyEmbedRequest
+api.use(async (ctx, next) => {
+  const auth = ctx.get('authorization') || '';
+  if (!auth || auth.toLowerCase().includes('undefined') || auth.toLowerCase().includes('null') || ctx.query.session === 'undefined') {
+    ctx.status = 403;
+    ctx.set('X-Shopify-API-Request-Failure-Reauthorize', '1');
+    ctx.set('X-Shopify-API-Request-Failure-Reauthorize-Url', '/auth');
+    ctx.body = { success: false, message: "Session expired. Redirecting to login." };
+    return;
+  }
+  await next();
+});
+
 api.use(
   verifyEmbedRequest({
     returnHeader: true,
@@ -60,7 +73,7 @@ api.use(
     },
     afterInstall: async ctx => {
       try {
-        const {shopifyDomain} = ctx.state.shopify.shop;
+        const { shopifyDomain } = ctx.state.shopify.shop;
         console.log('After install for' + shopifyDomain);
         const shop = await getShopByShopifyDomain(shopifyDomain);
         publishTopicAsync('backgroundHandling', {

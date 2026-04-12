@@ -1,0 +1,49 @@
+query TranslatableResourcesCount($resourceType: TranslatableResourceType!, $locale: String!, $after: String) {
+  translatableResources(resourceType: $resourceType, first: 250, after: $after) {
+    edges {
+      node {
+        resourceId
+        translatableContent {
+          key
+          value
+          digest
+        }
+        translations(locale: $locale) {
+          key
+          value
+          outdated
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+query TranslatableResourceVerify($id: ID!, $locale: String!) {
+  translatableResource(resourceId: $id) {
+    translations(locale: $locale) {
+      key
+      value
+    }
+  }
+}
+
+query TranslatableResourceDetail($id: ID!, $locale: String!) {
+  translatableResource(resourceId: $id) {
+    resourceId
+    translatableContent {
+      key
+      value
+      digest
+    }
+    translations(locale: $locale) {
+      key
+      value
+      outdated
+      updatedAt
+    }
+  }
+}

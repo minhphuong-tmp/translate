@@ -1,3 +1,9 @@
+<script>
+  window.AVADA_SHOP_DOMAIN = '{{ shop.permanent_domain }}';
+  window.AVADA_CURRENT_LOCALE = '{{ request.locale.iso_code }}';
+  window.AVADA_CUSTOM_DICTIONARY = {{ shop.metafields.avada_translate.custom_dictionary.value | json }} || {};
+</script>
+
 {% schema %}
 {
   "name": "AI Translate",

@@ -28,8 +28,8 @@ export async function getList(ctx) {
     const query = ctx.query;
     return (ctx.body = await getSubscriptions(shopId, query));
   } catch (e) {
-    console.error(e);
-    return (ctx.body = {data: [], error: e.message});
+    console.error(e.message);
+    ctx.body = { success: false, error: e.message };
   }
 }
 
@@ -44,8 +44,8 @@ export async function createOne(ctx) {
     await addSubscription(shopId, data);
     return (ctx.body = {success: true});
   } catch (e) {
-    console.error(e);
-    return (ctx.body = {error: e.message});
+    console.error(e.message);
+    ctx.body = { success: false, error: e.message };
   }
 }
 
@@ -59,8 +59,8 @@ export async function updateOne(ctx) {
     await updateSubscription(id, data);
     return (ctx.body = {success: true});
   } catch (e) {
-    console.error(e);
-    return (ctx.body = {error: e.message});
+    console.error(e.message);
+    ctx.body = { success: false, error: e.message };
   }
 }
 
@@ -74,7 +74,7 @@ export async function deleteOne(ctx) {
     await deleteSubscription(id);
     return (ctx.body = {success: true});
   } catch (e) {
-    console.error(e);
-    return (ctx.body = {error: e.message});
+    console.error(e.message);
+    ctx.body = { success: false, error: e.message };
   }
 }

@@ -20,7 +20,9 @@ function getCollection() {
 export async function getSubscriptions(shopId, query = {}) {
   const {sortField, direction} = getOrderBy(query.sort);
 
-  const queriedRef = getCollection().where('shopId', '==', shopId).orderBy(sortField, direction);
+  const queriedRef = getCollection()
+    .where('shopId', '==', shopId)
+    .orderBy(sortField, direction);
 
   return paginateQuery({queriedRef, collection: getCollection(), query});
 }
@@ -47,10 +49,12 @@ export async function addSubscription(shopId, data) {
  * @returns {Promise<void>}
  */
 export async function updateSubscription(id, data) {
-  await getCollection().doc(id).update({
-    ...data,
-    updatedAt: new Date()
-  });
+  await getCollection()
+    .doc(id)
+    .update({
+      ...data,
+      updatedAt: new Date()
+    });
 }
 
 /**
@@ -58,5 +62,7 @@ export async function updateSubscription(id, data) {
  * @returns {Promise<void>}
  */
 export async function deleteSubscription(id) {
-  await getCollection().doc(id).delete();
+  await getCollection()
+    .doc(id)
+    .delete();
 }

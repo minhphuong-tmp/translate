@@ -1,0 +1,58 @@
+query ShopLocales {
+  shopLocales {
+    locale
+    name
+    primary
+    published
+  }
+}
+
+query Shop {
+  shop {
+    name
+    email
+    description
+  }
+}
+
+mutation ShopLocaleEnable($locale: String!) {
+  shopLocaleEnable(locale: $locale) {
+    shopLocale {
+      locale
+      name
+      published
+      primary
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation ShopLocaleUpdate($locale: String!, $shopLocale: ShopLocaleInput!) {
+  shopLocaleUpdate(locale: $locale, shopLocale: $shopLocale) {
+    shopLocale {
+      locale
+      name
+      published
+      primary
+    }
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+mutation ShopLocaleDisable($locale: String!) {
+  shopLocaleDisable(locale: $locale) {
+    locale
+    userErrors {
+      field
+      message
+    }
+  }
+}
+
+

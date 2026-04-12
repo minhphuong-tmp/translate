@@ -1,0 +1,28 @@
+mutation translationsRegister($resourceId: ID!, $translations: [TranslationInput!]!) {
+  translationsRegister(resourceId: $resourceId, translations: $translations) {
+    translations {
+      key
+      value
+      locale
+      outdated
+    }
+    userErrors {
+      field
+      message
+      code
+    }
+  }
+}
+
+
+query ProductImages($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Product {
+      id
+      featuredImage {
+        url(transform: { maxWidth: 60, maxHeight: 60, crop: CENTER })
+        altText
+      }
+    }
+  }
+}

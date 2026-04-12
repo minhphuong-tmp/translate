@@ -1,7 +1,6 @@
-import React, {useState} from 'react';
+import React, { useState } from 'react';
 import {
   Page,
-  Layout,
   Card,
   BlockStack,
   InlineStack,
@@ -9,318 +8,399 @@ import {
   Button,
   TextField,
   Badge,
-  Divider,
-  Modal,
-  Select,
   Banner,
-  SkeletonPage,
-  SkeletonBodyText
+  Modal,
+  Box,
+  IndexTable,
+  InlineGrid,
+  useIndexResourceState
 } from '@shopify/polaris';
-import {DeleteIcon, PlusIcon, EditIcon} from '@shopify/polaris-icons';
+import { DeleteIcon, PlusIcon, EditIcon, LanguageTranslateIcon } from '@shopify/polaris-icons';
+import CustomTranslationSkeleton from './CustomTranslationSkeleton';
 
-const MOCK_UNTRANSLATED = [
-  {id: '1', text: 'Write a review', source: 'Loox Reviews'},
-  {id: '2', text: 'Free shipping for orders over $50', source: 'Free Shipping Bar'},
-  {id: '3', text: 'Verified Buyer', source: 'Judge.me'},
-  {id: '4', text: 'Spin to Win!', source: 'Privy'}
-];
-
-const MOCK_SKIPPED = [
-  {id: '5', text: 'Nike Air Max'},
-  {id: '6', text: 'SKU: ABC-123'},
-  {id: '7', text: 'iPhone 15 Pro'}
-];
-
-const MOCK_LANGUAGES = [
-  {label: 'Simplified Chinese', value: 'zh'},
-  {label: 'French', value: 'fr'},
-  {label: 'German', value: 'de'},
-  {label: 'Vietnamese', value: 'vi'}
-];
-
-function Skeleton() {
-  return (
-    <SkeletonPage title="Custom Translation">
-      <Layout>
-        <Layout.Section>
-          <Card><SkeletonBodyText lines={5} /></Card>
-        </Layout.Section>
-        <Layout.Section>
-          <Card><SkeletonBodyText lines={5} /></Card>
-        </Layout.Section>
-      </Layout>
-    </SkeletonPage>
-  );
-}
+import useFetchApi from '@assets/hooks/api/useFetchApi';
+import useCreateApi from '@assets/hooks/api/useCreateApi';
+import useEditApi from '@assets/hooks/api/useEditApi';
+import useDeleteApi from '@assets/hooks/api/useDeleteApi';
+import { useShopLocales } from '@assets/hooks/api/useShopLocales';
+import { api } from '@assets/helpers';
+import { useStore } from '@assets/reducers/storeReducer';
+import { setToast } from '@assets/actions/storeActions';
 
 export default function CustomTranslation() {
-  const [loading] = useState(false);
+  const { dispatch } = useStore();
 
-  // Panel 1: Needs translation
-  const [untranslated, setUntranslated] = useState(MOCK_UNTRANSLATED);
+  // Locales
+  const { locales: localesData } = useShopLocales({ autoFetch: true });
+  const locales = localesData?.locales || [];
+  const activeLocales = locales.filter(locale => locale.published);
+
+  // App Text Data
+  const { data: untranslated, loading: loadingData, fetched: fetchedData, fetchApi: refetchData } = useFetchApi({
+    url: '/custom-translations',
+    defaultData: [],
+    initLoad: true
+  });
   const [newUntranslatedText, setNewUntranslatedText] = useState('');
 
-  // Panel 2: Do not translate
-  const [skipped, setSkipped] = useState(MOCK_SKIPPED);
-  const [newSkippedText, setNewSkippedText] = useState('');
+  const { creating, handleCreate } = useCreateApi({
+    url: '/custom-translations',
+    successMsg: 'Added custom translation',
+    successCallback: () => refetchData()
+  });
 
-  // Translate modal
-  const [translateModal, setTranslateModal] = useState(null); // {id, text}
-  const [selectedLang, setSelectedLang] = useState('vi');
-  const [translatedValue, setTranslatedValue] = useState('');
-  const [translations, setTranslations] = useState({}); // {id: {lang: value}}
+  const { deleting, handleDelete } = useDeleteApi({
+    url: '/custom-translations',
+    successCallback: () => refetchData()
+  });
 
-  if (loading) return <Skeleton />;
+  const { editing: saving, handleEdit: editApi } = useEditApi({
+    url: '/custom-translations',
+    successMsg: 'Saved translations successfully',
+    successCallback: () => {
+      refetchData();
+      setEditingItem(null);
+    }
+  });
 
-  const handleAddUntranslated = () => {
-    const text = newUntranslatedText.trim();
-    if (!text) return;
-    setUntranslated(prev => [...prev, {id: Date.now().toString(), text, source: 'Manual'}]);
-    setNewUntranslatedText('');
+  const [editingItem, setEditingItem] = useState(null);
+  const [editValues, setEditValues] = useState({});
+  const [isTranslating, setIsTranslating] = useState(false);
+
+  // Selection state for IndexTable
+  const { selectedResources, allResourcesSelected, handleSelectionChange, clearSelection } = useIndexResourceState(untranslated);
+
+  const handleBulkDelete = async () => {
+    if (selectedResources.length === 0) return;
+    try {
+      const promises = selectedResources.map(id => handleDelete({ id }));
+      await Promise.all(promises);
+      setToast(dispatch, `Deleted ${selectedResources.length} items successfully`);
+      clearSelection();
+      refetchData();
+    } catch (e) {
+      setToast(dispatch, 'Failed to delete custom translations', true);
+    }
   };
 
-  const handleAddSkipped = () => {
-    const text = newSkippedText.trim();
-    if (!text) return;
-    setSkipped(prev => [...prev, {id: Date.now().toString(), text}]);
-    setNewSkippedText('');
+  const handleAddUntranslated = async () => {
+    const originalText = newUntranslatedText.trim();
+    if (!originalText) return;
+    const input = {
+      originalText: originalText,
+      translations: {},
+      status: 'active'
+    };
+    const success = await handleCreate(input);
+    if (success) {
+      setNewUntranslatedText('');
+    }
   };
 
-  const handleDeleteUntranslated = (id) => setUntranslated(prev => prev.filter(t => t.id !== id));
-  const handleDeleteSkipped = (id) => setSkipped(prev => prev.filter(t => t.id !== id));
 
-  const handleMoveToSkip = (item) => {
-    setUntranslated(prev => prev.filter(t => t.id !== item.id));
-    setSkipped(prev => [...prev, {id: item.id, text: item.text}]);
+
+  if (loadingData && !fetchedData) return <CustomTranslationSkeleton />;
+
+  const handleSingleDelete = async id => {
+    try {
+      await handleDelete({ id });
+      setToast(dispatch, 'Deleted item successfully');
+      refetchData();
+    } catch (e) {
+      setToast(dispatch, 'Failed to delete custom translation', true);
+    }
   };
 
-  const handleSaveTranslation = () => {
-    if (!translatedValue.trim()) return;
-    setTranslations(prev => ({
-      ...prev,
-      [translateModal.id]: {
-        ...(prev[translateModal.id] || {}),
-        [selectedLang]: translatedValue.trim()
+  // Edit Handlers
+  const openEdit = item => {
+    setEditingItem(item);
+    setEditValues({ ...item.translations });
+  };
+
+  const handleSaveEdit = async () => {
+    await editApi({ ...editingItem, translations: editValues }, true, editingItem.id);
+  };
+
+  const handleBulkTranslate = async () => {
+    if (activeLocales.length === 0) {
+      setToast(dispatch, 'No active locales found to translate', true);
+      return;
+    }
+
+    setIsTranslating(true);
+    let translatedCount = 0;
+
+    try {
+      // Find the specific items selected
+      const itemsToTranslate = untranslated.filter(item => selectedResources.includes(item.id));
+
+      // We will loop across locales, sending a bulk POST payload per locale
+      for (const locale of activeLocales) {
+        const targets = itemsToTranslate.filter(item => {
+          const currentTranslation = item.translations?.[locale.locale];
+          const isMissing = !currentTranslation;
+          const isInvalid = currentTranslation === '[object Object]' || typeof currentTranslation !== 'string';
+
+          return isMissing || isInvalid;
+        });
+
+        if (targets.length === 0) continue;
+
+        const res = await api('/translations/autotranslate', {
+          method: 'POST',
+          body: {
+            items: targets.map(item => ({ id: item.id, text: item.originalText })),
+            sourceLocale: 'en',
+            locale: locale.locale
+          }
+        });
+
+        if (res.success && res.results) {
+          res.results.forEach(result => {
+            if (result.translation) {
+              const originalItem = itemsToTranslate.find(item => item.id === result.id);
+              if (originalItem) {
+                if (!originalItem.newTranslations) {
+                  originalItem.newTranslations = { ...originalItem.translations };
+                }
+                originalItem.newTranslations[locale.locale] = result.translation;
+                originalItem.hasChanges = true;
+              }
+            }
+          });
+        }
       }
-    }));
-    setTranslateModal(null);
-    setTranslatedValue('');
+
+      // 2. Save modifications
+      const changedItems = itemsToTranslate.filter(item => item.hasChanges);
+      const saveActions = changedItems.map(async item => {
+        const res = await api(`/custom-translations/${item.id}`, {
+          method: 'PUT',
+          body: { ...item, translations: item.newTranslations }
+        });
+        if (res.success) {
+          translatedCount++;
+        }
+      });
+
+      await Promise.all(saveActions);
+
+      if (translatedCount > 0) {
+        setToast(dispatch, `Successfully translated changes for ${translatedCount} items`);
+        refetchData();
+      } else {
+        setToast(dispatch, 'Selected items are already translated or were skipped');
+      }
+      clearSelection();
+    } catch (e) {
+      console.error(e);
+      setToast(dispatch, 'Translate failed', true);
+    } finally {
+      setIsTranslating(false);
+    }
   };
+
+  const promotedBulkActions = [
+    {
+      content: 'Translate',
+      onAction: handleBulkTranslate,
+      disabled: isTranslating,
+      icon: LanguageTranslateIcon
+    },
+    {
+      content: 'Delete',
+      onAction: handleBulkDelete,
+      destructive: true,
+      disabled: deleting,
+      icon: DeleteIcon
+    }
+  ];
 
   return (
     <Page
-      title="Custom Translation"
-      subtitle="Manually control how third-party app text is translated or skipped."
+      title="Third-Party App Translation"
+      subtitle="Manually translate text from third-party apps that cannot be detected automatically."
     >
       <BlockStack gap="500">
         <Banner tone="info">
-          Use this page to manually provide translations for text from third-party apps that was not automatically detected, or to mark certain terms that should never be translated.
+          Add original text from third-party apps here. Our system will translate it into all your published locales, and seamlessly replace the original text on your storefront.
         </Banner>
 
-        <Layout>
-          {/* Left Panel: Needs Translation */}
-          <Layout.Section variant="oneHalf">
-            <Card>
-              <BlockStack gap="400">
-                <InlineStack blockAlign="center">
-                  <BlockStack gap="100">
-                    <Text as="h2" variant="headingMd">Needs Translation</Text>
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      Text from third-party apps that should be translated
-                    </Text>
-                  </BlockStack>
-                  <div style={{flex: 1}} />
-                  <Badge tone="attention">{untranslated.length}</Badge>
-                </InlineStack>
-
-                <Divider />
-
-                {/* Add new entry */}
-                <InlineStack gap="200" blockAlign="end" wrap={false}>
-                  <div style={{flex: 1}}>
-                    <TextField
-                      label=""
-                      placeholder="e.g. Write a review"
-                      value={newUntranslatedText}
-                      onChange={setNewUntranslatedText}
-                      autoComplete="off"
-                      onKeyDown={e => { if (e.key === 'Enter') handleAddUntranslated(); }}
-                    />
-                  </div>
-                  <Button
-                    icon={PlusIcon}
-                    variant="primary"
-                    onClick={handleAddUntranslated}
-                    disabled={!newUntranslatedText.trim()}
-                  >
-                    Add
-                  </Button>
-                </InlineStack>
-
-                {/* List */}
-                {untranslated.length === 0 ? (
-                  <div style={{textAlign: 'center', padding: '24px'}}>
-                    <Text as="p" tone="subdued">No terms yet. Add text from third-party apps that need translation.</Text>
-                  </div>
-                ) : (
-                  <div style={{maxHeight: '400px', overflowY: 'auto'}}>
-                    <BlockStack gap="200">
-                      {untranslated.map(item => (
-                        <div
-                          key={item.id}
-                          style={{
-                            background: 'var(--p-color-bg-surface-secondary)',
-                            borderRadius: '8px',
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <InlineStack blockAlign="center" wrap={false}>
-                            <BlockStack gap="100">
-                              <Text as="span" fontWeight="semibold" variant="bodyMd">
-                                {item.text}
-                              </Text>
-                              {item.source && (
-                                <Text as="span" tone="subdued" variant="bodySm">
-                                  Source: {item.source}
-                                </Text>
-                              )}
-                            </BlockStack>
-                            <div style={{flex: 1}} />
-                            <Button
-                              size="slim"
-                              variant="plain"
-                              tone="critical"
-                              icon={DeleteIcon}
-                              accessibilityLabel="Delete"
-                              onClick={() => handleDeleteUntranslated(item.id)}
-                            />
-                          </InlineStack>
-                        </div>
-                      ))}
-                    </BlockStack>
-                  </div>
-                )}
+        <Card padding="0">
+          <Box padding="400">
+            <InlineStack blockAlign="center" wrap={false} align="space-between">
+              <BlockStack gap="100">
+                <Text as="h2" variant="headingMd">
+                  App Text Dictionary
+                </Text>
+                <Text as="p" tone="subdued" variant="bodySm">
+                  Original text from third-party apps
+                </Text>
               </BlockStack>
-            </Card>
-          </Layout.Section>
+              <Badge tone="attention">{untranslated.length}</Badge>
+            </InlineStack>
 
-          {/* Right Panel: Do Not Translate */}
-          <Layout.Section variant="oneHalf">
-            <Card>
-              <BlockStack gap="400">
-                <InlineStack blockAlign="center">
-                  <BlockStack gap="100">
-                    <Text as="h2" variant="headingMd">Do Not Translate</Text>
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      Brand names, SKUs, and terms to keep in original language
-                    </Text>
-                  </BlockStack>
-                  <div style={{flex: 1}} />
-                  <Badge>{skipped.length}</Badge>
-                </InlineStack>
+            <Box paddingBlockStart="400">
+              <InlineGrid columns={['1fr', 'auto']} gap="200" alignItems="end">
+                <TextField
+                  label="Add original text"
+                  labelHidden
+                  placeholder="e.g. Write a review"
+                  value={newUntranslatedText}
+                  onChange={setNewUntranslatedText}
+                  autoComplete="off"
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') handleAddUntranslated();
+                  }}
+                  disabled={creating}
+                />
+                <Button
+                  icon={PlusIcon}
+                  variant="primary"
+                  onClick={handleAddUntranslated}
+                  disabled={!newUntranslatedText.trim()}
+                  loading={creating}
+                >
+                  Add Text
+                </Button>
+              </InlineGrid>
+            </Box>
+          </Box>
 
-                <Divider />
+          <IndexTable
+            resourceName={{ singular: 'text', plural: 'texts' }}
+            itemCount={untranslated.length}
+            selectedItemsCount={allResourcesSelected ? 'All' : selectedResources.length}
+            onSelectionChange={handleSelectionChange}
+            promotedBulkActions={promotedBulkActions}
+            headings={[
+              { title: 'Original Text' },
+              { title: 'Status', alignment: 'center' },
+              { title: 'Locales', alignment: 'center' },
+              { title: 'Actions', alignment: 'center' }
+            ]}
+            loading={loadingData || isTranslating || deleting}
+          >
+            {untranslated.map((item, index) => {
+              const isAllTranslated = activeLocales.length > 0 && activeLocales.every(
+                locale => item.translations && item.translations[locale.locale]
+              );
 
-                {/* Add new entry */}
-                <InlineStack gap="200" blockAlign="end" wrap={false}>
-                  <div style={{flex: 1}}>
-                    <TextField
-                      label=""
-                      placeholder="e.g. Nike Air Max"
-                      value={newSkippedText}
-                      onChange={setNewSkippedText}
-                      autoComplete="off"
-                      onKeyDown={e => { if (e.key === 'Enter') handleAddSkipped(); }}
-                    />
-                  </div>
-                  <Button
-                    icon={PlusIcon}
-                    variant="primary"
-                    onClick={handleAddSkipped}
-                    disabled={!newSkippedText.trim()}
-                  >
-                    Add
-                  </Button>
-                </InlineStack>
+              return (
+                <IndexTable.Row
+                  id={item.id}
+                  key={item.id}
+                  selected={selectedResources.includes(item.id)}
+                  position={index}
+                >
+                  <IndexTable.Cell>
+                    <Box paddingInlineEnd="400" minWidth="200px" maxWidth="450px">
+                      <Text as="span" variant="bodyMd" fontWeight="semibold" breakWord>
+                        {item.originalText}
+                      </Text>
+                    </Box>
+                  </IndexTable.Cell>
 
-                {/* List */}
-                {skipped.length === 0 ? (
-                  <div style={{textAlign: 'center', padding: '24px'}}>
-                    <Text as="p" tone="subdued">No terms yet. Add brand names or technical terms that should never be translated.</Text>
-                  </div>
-                ) : (
-                  <div style={{maxHeight: '400px', overflowY: 'auto'}}>
-                    <BlockStack gap="200">
-                      {skipped.map(item => (
-                        <div
-                          key={item.id}
-                          style={{
-                            background: 'var(--p-color-bg-surface-secondary)',
-                            borderRadius: '8px',
-                            padding: '12px 14px'
-                          }}
-                        >
-                          <InlineStack blockAlign="center" wrap={false}>
-                            <InlineStack gap="200" blockAlign="center">
-                              <Badge tone="warning">Keep original</Badge>
-                              <Text as="span" fontWeight="semibold" variant="bodyMd">
-                                {item.text}
-                              </Text>
-                            </InlineStack>
-                            <div style={{flex: 1}} />
-                            <Button
-                              size="slim"
-                              variant="plain"
-                              tone="critical"
-                              icon={DeleteIcon}
-                              accessibilityLabel="Delete"
-                              onClick={() => handleDeleteSkipped(item.id)}
-                            />
-                          </InlineStack>
-                        </div>
-                      ))}
-                    </BlockStack>
-                  </div>
-                )}
-              </BlockStack>
-            </Card>
-          </Layout.Section>
-        </Layout>
+                  <IndexTable.Cell>
+                    <Box minWidth="150px">
+                      <InlineStack align="center">
+                        <Badge tone={isAllTranslated ? 'success' : 'warning'}>
+                          {isAllTranslated ? 'Translated' : 'Needs Translation'}
+                        </Badge>
+                      </InlineStack>
+                    </Box>
+                  </IndexTable.Cell>
+
+                  <IndexTable.Cell>
+                    <Box minWidth="200px">
+                      <InlineStack align="center" gap="100" wrap>
+                        {activeLocales.map(lang => (
+                          <Badge key={lang.locale} tone="info">
+                            {lang.name}
+                          </Badge>
+                        ))}
+                        {activeLocales.length === 0 && (
+                          <Text as="span" tone="subdued" variant="bodySm">No active locales</Text>
+                        )}
+                      </InlineStack>
+                    </Box>
+                  </IndexTable.Cell>
+
+                  <IndexTable.Cell>
+                    <Box minWidth="100px">
+                      <InlineStack align="center" gap="100">
+                        <Button
+                          size="slim"
+                          variant="plain"
+                          icon={EditIcon}
+                          accessibilityLabel="Edit translations"
+                          onClick={() => openEdit(item)}
+                        />
+                        <Button
+                          size="slim"
+                          variant="plain"
+                          icon={DeleteIcon}
+                          tone="critical"
+                          accessibilityLabel="Delete"
+                          onClick={() => handleSingleDelete(item.id)}
+                          loading={deleting}
+                        />
+                      </InlineStack>
+                    </Box>
+                  </IndexTable.Cell>
+                </IndexTable.Row>
+              );
+            })}
+          </IndexTable>
+        </Card>
       </BlockStack>
 
-      {/* Translate Modal */}
-      {translateModal && (
+      {/* Edit Translations Modal */}
+      {editingItem && (
         <Modal
-          open={!!translateModal}
-          onClose={() => setTranslateModal(null)}
-          title={`Translate: "${translateModal.text}"`}
+          open={!!editingItem}
+          onClose={() => setEditingItem(null)}
+          title={`Edit translations — "${editingItem.originalText}"`}
           primaryAction={{
-            content: 'Save Translation',
-            onAction: handleSaveTranslation,
-            disabled: !translatedValue.trim()
+            content: 'Save translations',
+            onAction: handleSaveEdit,
+            loading: saving
           }}
-          secondaryActions={[{content: 'Cancel', onAction: () => setTranslateModal(null)}]}
+          secondaryActions={[{ content: 'Cancel', onAction: () => setEditingItem(null) }]}
         >
           <Modal.Section>
             <BlockStack gap="400">
-              <Select
-                label="Language"
-                options={MOCK_LANGUAGES}
-                value={selectedLang}
-                onChange={setSelectedLang}
-              />
-              <TextField
-                label={`Translation in ${MOCK_LANGUAGES.find(l => l.value === selectedLang)?.label}`}
-                value={translatedValue}
-                onChange={setTranslatedValue}
-                placeholder={`Enter translation for "${translateModal.text}"`}
-                autoComplete="off"
-                autoFocus
-              />
+              <Text as="p" tone="subdued">
+                Provide or edit custom translations for all available locales below.
+              </Text>
+              <BlockStack gap="300">
+                {activeLocales.map(lang => (
+                  <TextField
+                    key={lang.locale}
+                    label={
+                      <InlineStack gap="100" blockAlign="center">
+                        <Text as="span" fontWeight="medium">
+                          {lang.name}
+                        </Text>
+                      </InlineStack>
+                    }
+                    value={editValues[lang.locale] || ''}
+                    onChange={val => setEditValues(prev => ({ ...prev, [lang.locale]: val }))}
+                    placeholder={`Translation for ${lang.name}...`}
+                    autoComplete="off"
+                  />
+                ))}
+                {activeLocales.length === 0 && (
+                  <Banner tone="warning">
+                    No active locales found. Please enable locales in Settings first.
+                  </Banner>
+                )}
+              </BlockStack>
             </BlockStack>
           </Modal.Section>
         </Modal>
       )}
+
     </Page>
   );
 }

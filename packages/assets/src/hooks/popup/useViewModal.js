@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Modal} from '@shopify/polaris';
+import React, { useState } from 'react';
+import { Modal } from '@shopify/polaris';
 
 /**
  * @param title
@@ -16,7 +16,7 @@ export default function useViewModal({
   large = false,
   instant = true,
   sectioned = false,
-  closeCallback = () => {}
+  closeCallback = () => { }
 }) {
   const [open, setOpen] = useState(false);
 
@@ -35,11 +35,11 @@ export default function useViewModal({
       open={open}
       onClose={() => handleClose()}
       title={title}
-      secondaryActions={[{content: 'Close', onAction: () => handleClose()}]}
+      secondaryActions={[{ content: 'Close', onAction: () => handleClose() }]}
     >
       {content}
     </Modal>
   );
 
-  return {modal, open, closeModal, openModal};
+  return { modal, open, closeModal, openModal };
 }

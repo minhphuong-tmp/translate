@@ -14,6 +14,7 @@ import {handleError} from '@assets/services/errorService';
  */
 export default function useCreateApi({
   url,
+  method = 'POST',
   fullResp = false,
   successCallback = () => {},
   successMsg = 'Saved successfully',
@@ -29,7 +30,7 @@ export default function useCreateApi({
   const handleCreate = async data => {
     try {
       setCreating(true);
-      const resp = await api(url, {body: data, method: 'POST'});
+      const resp = await api(url, {body: data, method});
       if (resp.success) {
         setToast(dispatch, resp.message || successMsg);
         successCallback(resp);

@@ -1,79 +1,55 @@
-/**
- * API Manager
- *
- * Handles all API requests to the backend.
- * Uses XMLHttpRequest for maximum browser compatibility.
- */
-
 import {makeRequest} from '../helpers/api';
 
 export default class ApiManager {
   constructor() {
-    this.shopDomain = window.Shopify?.shop || '';
+    // In dev mode, the Legacy ScriptTag injects the bundle. 
+    // The Theme Extension liquid block sets window.AVADA_SHOP_DOMAIN as a toggle switch.
+    this.shopDomain = window.AVADA_SHOP_DOMAIN || window.Shopify?.shop || '';
+    
+    // In dev mode, the watcher rebundles the app with the new process.env.API_URL.
     this.apiUrl = process.env.API_URL || '';
   }
 
-  /**
-   * Get widget data from API
-   * Falls back to window data if available (set by Liquid)
-   */
   async getWidgetData() {
-    // Option 1: Use data embedded in page by Liquid (faster, no API call)
-    if (window.__avadaWidgetData) {
-      return window.__avadaWidgetData;
-    }
-
-    // Option 2: Fetch from API (when data can't be embedded)
-    if (!this.shopDomain) {
-      console.warn('[Avada] Shop domain not found');
-      return null;
-    }
-
+    if (window.__avadaWidgetData) return window.__avadaWidgetData;
+    if (!this.shopDomain) return null;
     try {
       const url = `${this.apiUrl}/clientApi/widget?shopifyDomain=${this.shopDomain}`;
-      const response = await makeRequest(url);
-      return response;
-    } catch (error) {
-      console.error('[Avada] API request failed:', error);
+      return await makeRequest(url);
+    } catch (_) {
       return null;
     }
   }
 
-  /**
-   * Fetch published locales for storefront
-   */
   async getLocales() {
     if (!this.shopDomain) return null;
     try {
       const url = `${this.apiUrl}/clientApi/locales?shopifyDomain=${this.shopDomain}`;
-      const response = await makeRequest(url);
-      return response;
-    } catch (error) {
-      console.error('[Avada] Failed to fetch locales:', error);
+      return await makeRequest(url);
+    } catch (_) {
       return null;
     }
   }
 
-  /**
-   * Track an event (e.g., widget displayed, clicked)
-   */
+  async getCustomTranslations(locale) {
+    if (!this.shopDomain || !locale) return null;
+    try {
+      const url = `${this.apiUrl}/clientApi/custom-translations?shopifyDomain=${this.shopDomain}&locale=${locale}`;
+      return await makeRequest(url);
+    } catch (_) {
+      return null;
+    }
+  }
+
   async trackEvent(eventType, eventData = {}) {
     if (!this.apiUrl) return;
-
     try {
       await makeRequest(
         `${this.apiUrl}/clientApi/track`,
         'POST',
-        {
-          shopDomain: this.shopDomain,
-          eventType,
-          ...eventData
-        },
-        {contentType: 'application/json'}
+        { shopDomain: this.shopDomain, eventType, ...eventData },
+        { contentType: 'application/json' }
       );
-    } catch (error) {
-      // Silent fail for tracking
-      console.warn('[Avada] Tracking failed:', error);
-    }
+    } catch (_) {}
   }
 }

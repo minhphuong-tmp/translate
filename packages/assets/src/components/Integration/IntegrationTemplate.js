@@ -48,7 +48,7 @@ export default function IntegrationTemplate({app, children}) {
             <Button fullWidth external url={app.externalUrl} variant="primary">
               Go to App
             </Button>
-            {app.usefulLinks?.length > 0 && (
+            {app.usefulLinks?.length > 0 ? (
               <Card>
                 <Card.Section title="Useful links">
                   <List>
@@ -60,8 +60,8 @@ export default function IntegrationTemplate({app, children}) {
                   </List>
                 </Card.Section>
               </Card>
-            )}
-            {app.tags?.length > 0 && (
+            ) : null}
+            {app.tags?.length > 0 ? (
               <Card>
                 <Card.Section title="Category">
                   {app.tags.map((tag, key) => (
@@ -69,7 +69,7 @@ export default function IntegrationTemplate({app, children}) {
                   ))}
                 </Card.Section>
               </Card>
-            )}
+            ) : null}
           </FormLayout>
         </Layout.Section>
       </Layout>

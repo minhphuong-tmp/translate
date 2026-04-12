@@ -17,7 +17,7 @@
     "eslint-fix": "npm --prefix packages/assets/ run eslint-fix && npm --prefix packages/functions/ run eslint-fix",
     "start-dev-embed": "concurrently \"yarn workspace @avada/functions run watch\" \"npm --prefix packages/scripttag/ run watch\"",
     "start-dev": "concurrently \"yarn workspace @avada/assets run watch\" \"yarn workspace @avada/functions run watch\"",
-    "dev": "shopify app dev --skip-dependencies-installation",
+    "dev": "shopify app dev --skip-dependencies-installation --theme-app-extension-port 9393 --graphiql-port 3557",
     "dev:local": "shopify app dev --use-localhost",
     "dev:no-theme": "shopify app dev --skip-dependencies-installation --theme=",
     "dev-reset": "shopify app dev --skip-dependencies-installation --reset --theme=",

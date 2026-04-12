@@ -16,7 +16,7 @@ export async function getUserShops(ctx) {
 
     ctx.body = {shop, shopInfo};
   } catch (e) {
-    console.error(e);
-    ctx.body = {shop: null, shopInfo: null};
+    console.error(e.message);
+    ctx.body = { success: false, error: e.message, shop: null, shopInfo: null };
   }
 }

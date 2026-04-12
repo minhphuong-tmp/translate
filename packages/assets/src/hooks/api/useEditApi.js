@@ -29,14 +29,15 @@ export default function useEditApi({
   /**
    * @param data
    * @param newEditing
+   * @param id
    * @returns {Promise<boolean>}
    */
-  const handleEdit = async (data, newEditing = true) => {
+  const handleEdit = async (data, newEditing = true, id = '') => {
     try {
       setEditing(prev =>
         typeof newEditing === 'boolean' ? newEditing : {...prev, [newEditing]: true}
       );
-      const resp = await api(url, {body: data, method: 'PUT'});
+      const resp = await api(id === '' ? url : `${url}/${id}`, {body: data, method: 'PUT'});
       if (resp.success && useToast) {
         setToast(dispatch, resp.message || successMsg);
         successCallback(resp);

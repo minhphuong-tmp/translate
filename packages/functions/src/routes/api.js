@@ -3,42 +3,63 @@ import * as sampleController from '@functions/controllers/sampleController';
 import * as shopController from '@functions/controllers/shopController';
 import * as subscriptionController from '@functions/controllers/subscriptionController';
 import * as appNewsController from '@functions/controllers/appNewsController';
-import * as homeController from '@functions/controllers/homeController';
-import * as languageController from '@functions/controllers/languageController';
-import * as testController from '@functions/controllers/testController';
-import * as aiController from '@functions/controllers/aiController';
-import {getApiPrefix} from '@functions/const/app';
+import * as localeController from '@functions/controllers/localeController';
+import * as translateController from '@functions/controllers/translateController';
+import * as syncController from '@functions/controllers/syncController';
+import * as customTranslationController from '@functions/controllers/customTranslationController';
+import { getApiPrefix } from '@functions/const/app';
 import {
   validateCreateSubscription,
   validateUpdateSubscription
 } from '@functions/middleware/subscriptionValidation';
+import {
+  validateAutoTranslate,
+  validateSaveTranslations
+} from '@functions/middleware/translationValidation';
+import { validateAddLocale, validateUpdateLocale } from '@functions/middleware/localeValidation';
+import {
+  validateCreateCustomTranslation,
+  validateUpdateCustomTranslation
+} from '@functions/middleware/customTranslationValidation';
+
 
 export default function apiRouter(isEmbed = false) {
-  const router = new Router({prefix: getApiPrefix(isEmbed)});
+  const router = new Router({ prefix: getApiPrefix(isEmbed) });
+
+  // Translation routes
+  router.get('/translations/overview', translateController.getTranslationOverview);
+  router.get('/translations/detail', translateController.getTranslationDetail);
+  router.put('/translations', validateSaveTranslations, translateController.saveTranslations);
+  router.post('/translations/autotranslate', validateAutoTranslate, translateController.autoTranslate);
+
+  router.post('/translations/sync', syncController.syncData);
+
+  // Language management routes
+  router.get('/locales', localeController.getLocales);
+  router.get('/locales/sync-status', localeController.getSyncStatus);
+  router.post('/locales', validateAddLocale, localeController.addLocale);
+  router.put('/locales/:id', validateUpdateLocale, localeController.updateLocale);
+  router.delete('/locales/:id', localeController.deleteLocale);
+
+  // Third-Party Translation routes
+  router.get('/custom-translations', customTranslationController.getCustomTranslations);
+  router.post('/custom-translations', validateCreateCustomTranslation, customTranslationController.createCustomTranslation);
+  router.put('/custom-translations/:id', validateUpdateCustomTranslation, customTranslationController.updateCustomTranslation);
+  router.delete('/custom-translations/:id', customTranslationController.deleteCustomTranslation);
+
+
+
 
   router.get('/samples', sampleController.exampleAction);
   router.get('/shops', shopController.getUserShops);
-  router.get('/home-overview', homeController.getHomeOverview);
-  router.get('/translation-debug', homeController.getTranslationDebug);
-  router.get('/translation-overview', homeController.getTranslationOverview);
-  router.get('/theme-keys-debug', homeController.getThemeKeysSample);
-  router.post('/translations', homeController.saveTranslations);
-  router.post('/auto-translate', aiController.autoTranslate);
-
-  router.get('/test-mutation', testController.testSaveTranslation);
-
-  // Language management routes
-  router.get('/locales', languageController.getLocales);
-  router.post('/locales/enable', languageController.enableLocale);
-  router.put('/locales/update', languageController.updateLocale);
-  router.delete('/locales/:locale', languageController.disableLocale);
   router.get('/subscription', subscriptionController.getSubscription);
   router.get('/appNews', appNewsController.getList);
-
   router.get('/subscriptions', subscriptionController.getList);
   router.post('/subscriptions', validateCreateSubscription, subscriptionController.createOne);
   router.put('/subscriptions', validateUpdateSubscription, subscriptionController.updateOne);
   router.delete('/subscriptions/:id', subscriptionController.deleteOne);
+
+
 
   return router;
 }

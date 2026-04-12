@@ -8,8 +8,7 @@ const router = new Router({
 
 router.use(verifyWebhook);
 
-// Add your webhook routes here
-// Example: router.post('/order/new', webhookController.listenNewOrder);
 router.post('/app/uninstalled', webhookController.appUninstalled);
+router.post('/bulk-operations/finish', webhookController.bulkOperationsFinish);
 
 export default router;

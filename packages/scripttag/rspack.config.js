@@ -36,7 +36,7 @@ requiredEnvVars.forEach(envVar => {
 });
 
 const isProduction = process.env.NODE_ENV === 'production';
-const PUBLIC_PATH = process.env.PUBLIC_PATH || 'http://localhost:5000/scripttag/';
+const PUBLIC_PATH = process.env.PUBLIC_PATH || 'http://localhost:5100/scripttag/';
 const jsPath = process.env.HOST ? `${process.env.HOST}/scripttag/` : PUBLIC_PATH;
 
 /** @type {import('@rspack/cli').Configuration} */
@@ -140,7 +140,7 @@ module.exports = {
       ENVIRONMENT: process.env.ENVIRONMENT,
       HOST: process.env.HOST || '',
       PUBLIC_PATH: PUBLIC_PATH,
-      API_URL: process.env.API_URL || '',
+      API_URL: process.env.HOST || process.env.API_URL || '',
       APP_URL: process.env.APP_URL || '',
       SHOPIFY_CDN_URL: process.env.SHOPIFY_CDN_URL || PUBLIC_PATH
     }),

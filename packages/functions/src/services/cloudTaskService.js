@@ -1,13 +1,20 @@
-import {getFunctions} from 'firebase-admin/functions';
+import { getFunctions } from 'firebase-admin/functions';
 import appConfig from '../config/app';
 import fetch from 'node-fetch';
-import {delay} from '@avada/utils/lib/delay';
+import { delay } from '@avada/utils/lib/delay';
 
 export const ENQUEUE_SUBSCRIBER_FUNC_NAME = 'enqueueSubscriber';
 
 // Cache task queues to avoid recreating them on every call
 const queueCache = new Map();
 
+/**
+ * Returns a cached Cloud Tasks queue instance for the given function name.
+ * Queues are cached to avoid recreating them on every call.
+ *
+ * @param {string} functionName - The Cloud Function name to get the task queue for
+ * @returns {TaskQueue}
+ */
 const getTaskQueue = functionName => {
   if (!queueCache.has(functionName)) {
     queueCache.set(functionName, getFunctions().taskQueue(functionName));
@@ -38,18 +45,24 @@ export async function enqueueTask({
   data = {}
 }) {
   if (appConfig.isLocal) {
-    if (opts.scheduleDelaySeconds) {
-      await delay(opts.scheduleDelaySeconds * 1000);
-    }
-
-    return fetch(
-      `http://localhost:5011/${process.env.GCLOUD_PROJECT}/us-central1/${functionName}`,
-      {
-        headers: {Accept: 'application/json', 'Content-Type': 'application/json'},
-        method: 'POST',
-        body: JSON.stringify({data})
+    (async () => {
+      if (opts.scheduleDelaySeconds) {
+        await delay(opts.scheduleDelaySeconds * 1000);
       }
-    );
+      try {
+        await fetch(
+          `http://localhost:5101/${process.env.GCLOUD_PROJECT}/us-central1/${functionName}`,
+          {
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({ data })
+          }
+        );
+      } catch (err) {
+        console.error('[CloudTasks Local] Fetch failed:', err);
+      }
+    })();
+    return;
   }
 
   const queue = getTaskQueue(functionName);

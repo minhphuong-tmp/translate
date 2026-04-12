@@ -1,20 +1,16 @@
-(function() {
-  console.log('[AVADA Translate] avada-embed.js loaded via schema javascript key ✅');
+(function () {
+  // In dev mode, start-dev.ps1 uses the Legacy ScriptTag API to auto-inject the dev bundle.
+  // This file is used in production. Replace BASE_URL with your production CDN when deploying.
+  const BASE_URL = 'https://adjust-brain-learners-wife.trycloudflare.com/scripttag';
 
-  // UPDATE this URL to match the tunnel URL shown in terminal (shopify app dev output)
-  // Find it in the terminal: look for "https://xxxx.trycloudflare.com"
-  const BASE_URL = 'https://shown-cells-saves-championships.trycloudflare.com/scripttag';
+  console.log('[AVADA Translate] V4 - Storefront Loader Initiated');
 
-  console.log('[AVADA Translate] Loading storefront from: ' + BASE_URL);
-
-  const scriptElement = document.createElement('script');
+  var scriptElement = document.createElement('script');
   scriptElement.type = 'text/javascript';
   scriptElement.async = true;
-  scriptElement.src = BASE_URL + `/avada-storefront.min.js?v=${new Date().getTime()}`;
-  scriptElement.onload = () => console.log('[AVADA Translate] avada-storefront.min.js loaded ✅');
-  scriptElement.onerror = () => console.error('[AVADA Translate] ❌ Failed to load from: ' + scriptElement.src + ' — Update BASE_URL to current tunnel URL');
+  scriptElement.src = BASE_URL + '/avada-storefront.min.js?v=' + new Date().getTime();
 
-  const firstScript = document.getElementsByTagName('script')[0];
+  var firstScript = document.getElementsByTagName('script')[0];
   if (firstScript && firstScript.parentNode) {
     firstScript.parentNode.insertBefore(scriptElement, firstScript);
   } else {
