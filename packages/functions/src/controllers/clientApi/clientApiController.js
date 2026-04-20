@@ -1,6 +1,6 @@
-import {getShopByShopifyDomain} from '../../repositories/shopRepository';
-import {initShopify} from '../../services/shopifyService';
-import {getShopLocales} from '../../services/localeService';
+import { getShopByShopifyDomain } from '../../repositories/shopRepository';
+import { initShopify } from '../../services/shopifyService';
+import { getShopLocales } from '../../services/localeService';
 
 /**
  * Health check endpoint for client API
@@ -17,17 +17,17 @@ export async function health(ctx) {
 // Add more client API handlers here
 export async function getLocales(ctx) {
   try {
-    const {shopifyDomain} = ctx.query;
+    const { shopifyDomain } = ctx.query;
     if (!shopifyDomain) {
       ctx.set('Access-Control-Allow-Origin', '*');
-      return (ctx.body = {success: false, error: 'shopifyDomain is required'});
+      return (ctx.body = { success: false, error: 'shopifyDomain is required' });
     }
 
     const shop = await getShopByShopifyDomain(shopifyDomain);
 
     if (!shop) {
       ctx.set('Access-Control-Allow-Origin', '*');
-      return (ctx.body = {success: false, error: 'Shop not found'});
+      return (ctx.body = { success: false, error: 'Shop not found' });
     }
 
     const shopify = initShopify(shop);
@@ -36,7 +36,7 @@ export async function getLocales(ctx) {
     const locales = allLocales.filter(l => l.published);
 
     ctx.set('Access-Control-Allow-Origin', '*');
-    return (ctx.body = {success: true, data: {locales}});
+    return (ctx.body = { success: true, data: { locales } });
   } catch (e) {
     console.error(e.message);
     ctx.set('Access-Control-Allow-Origin', '*');

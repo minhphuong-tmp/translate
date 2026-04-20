@@ -1,5 +1,5 @@
 import React from 'react';
-import { InlineStack, BlockStack, Text, Button, Icon, Box } from '@shopify/polaris';
+import { InlineStack, BlockStack, Text, Icon, Box } from '@shopify/polaris';
 import { InfoIcon } from '@shopify/polaris-icons';
 
 const TONE_TO_BG = {
@@ -18,26 +18,7 @@ const TONE_TO_ICON_TONE = {
   brand: 'base'
 };
 
-/**
- * Renders a header section with an icon, title, and statistical info.
- * 
- * @param {Object} props
- * @param {string|Function} props.icon - The Polaris icon source to display.
- * @param {string} props.title - The main heading title.
- * @param {'info'|'success'|'warning'|'magic'|'brand'} [props.tone='info'] - The visual tone which dictates background and icon colors.
- * @param {string} [props.infoLabel] - Optional text label to display before statistics.
- * @param {number} props.totalAssets - Total number of translatable assets.
- * @param {number} props.awaiting - Number of assets awaiting translation.
- * @returns {React.ReactElement}
- */
-export default function SectionHeader({
-  icon,
-  title,
-  tone = 'info',
-  infoLabel,
-  totalAssets,
-  awaiting
-}) {
+export default function SectionHeader({ icon, title, tone = 'info', infoLabel, totalAssets, awaiting }) {
   const bg = TONE_TO_BG[tone] || TONE_TO_BG.brand;
   const iconTone = TONE_TO_ICON_TONE[tone] || 'base';
 
@@ -70,9 +51,6 @@ export default function SectionHeader({
               </Text>
             </BlockStack>
           </InlineStack>
-          <Button size="slim" variant="primary">
-            Translate All
-          </Button>
         </InlineStack>
       </Box>
     </Box>

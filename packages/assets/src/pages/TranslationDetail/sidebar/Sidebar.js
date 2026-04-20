@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { BlockStack, Box, InlineStack, Text, Icon } from '@shopify/polaris';
 import { ChevronDownIcon, ChevronRightIcon } from '@shopify/polaris-icons';
 import SidebarItem from './SidebarItem';
-import { SIDEBAR_GROUPS } from './SidebarGroups';
+import { SIDEBAR_GROUPS } from './sidebarGroups';
+import { useTranslationDetail } from '../context/TranslationDetailContext';
 
 const TONE_TO_BG = {
   info: 'bg-surface-info',
@@ -13,31 +14,15 @@ const TONE_TO_BG = {
   magic: 'bg-surface-magic'
 };
 
-export default function DetailSidebar({
-  activeItem,
-  localeData,
-  sourceAssets,
-  sectionGroups,
-  selectedSection,
-  translatedCount,
-  translationPercent,
-  onSelectSection,
-  onSelectGlobalItem
-}) {
+export default function DetailSidebar() {
+  const { activeItem, localeData } = useTranslationDetail();
+
   const [collapsedItems, setCollapsedItems] = useState({});
   const [visibleGroups, setVisibleGroups] = useState({});
 
-  const toggleItem = id => setCollapsedItems(prev => ({
-    ...prev,
-    [id]: !prev[id]
-  }));
+  const toggleItem = id => setCollapsedItems(prev => ({ ...prev, [id]: !prev[id] }));
 
-  const toggleGroup = key => setVisibleGroups(prev => ({
-    ...prev,
-    [key]: !prev[key]
-  }));
-
-  const activeId = activeItem?.id || activeItem?.resourceId;
+  const toggleGroup = key => setVisibleGroups(prev => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <Box
@@ -59,7 +44,6 @@ export default function DetailSidebar({
 
           return (
             <Box key={group.key}>
-              {/* Group Header - clickable */}
               <Box
                 background={groupBg}
                 paddingBlockStart="150"
@@ -90,16 +74,8 @@ export default function DetailSidebar({
                       key={item.id}
                       item={item}
                       groupTitle={group.title}
-                      activeId={activeId}
-                      selectedSection={selectedSection}
-                      translatedCount={translatedCount}
-                      translationPercent={translationPercent}
-                      sourceAssetsLength={sourceAssets?.length || 0}
-                      sectionGroups={sectionGroups}
                       collapsedItems={collapsedItems}
                       toggleItem={toggleItem}
-                      onSelectGlobalItem={onSelectGlobalItem}
-                      onSelectSection={onSelectSection}
                       setCollapsedItems={setCollapsedItems}
                     />
                   ))}

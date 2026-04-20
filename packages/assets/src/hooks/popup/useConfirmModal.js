@@ -39,6 +39,9 @@ export default function useConfirmModal({
 }) {
   const [open, setOpen] = useState(false);
   const currentId = useRef(null);
+  const accessibilityLabel = typeof title === 'string' && title.trim()
+    ? title
+    : 'Confirmation modal';
 
   const openModal = useCallback((id = null) => {
     setOpen(true);
@@ -66,6 +69,7 @@ export default function useConfirmModal({
         closeCallback();
       }}
       title={title}
+      accessibilityLabel={accessibilityLabel}
       primaryAction={
         buttonTitle && {
           content: buttonTitle,

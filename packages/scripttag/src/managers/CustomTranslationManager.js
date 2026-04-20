@@ -12,12 +12,15 @@ export default class CustomTranslationManager {
     this.observer = null;
     this.processNode = this.processNode.bind(this);
     this.translateTextNode = this.translateTextNode.bind(this);
+
+    this.processedNodes = new WeakSet();
   }
 
   init() {
-    if (this.keys.length === 0) return;
+    if (this.keys.length === 0) {
+      return;
+    }
 
-    // replace static DOM
     this.processNode(document.body);
 
     // Mutation observer
@@ -88,6 +91,9 @@ export default class CustomTranslationManager {
     const normalized = trimmed.replace(/\s+/g, ' ');
 
     if (this.dictionary[normalized]) {
+      if (this.processedNodes.has(textNode) && textNode.nodeValue.includes(this.dictionary[normalized])) {
+        return;
+      }
       // save space at the beginning and end of the original string
       const matchStartSpace = text.match(/^\s*/);
       const matchEndSpace = text.match(/\s*$/);
@@ -102,7 +108,11 @@ export default class CustomTranslationManager {
         afterSpace = matchEndSpace[0];
       }
 
-      textNode.nodeValue = beforeSpace + this.dictionary[normalized] + afterSpace;
+      const newValue = beforeSpace + this.dictionary[normalized] + afterSpace;
+      if (textNode.nodeValue !== newValue) {
+        this.processedNodes.add(textNode);
+        textNode.nodeValue = newValue;
+      }
     }
   }
 }

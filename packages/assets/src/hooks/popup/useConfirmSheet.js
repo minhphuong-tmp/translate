@@ -54,7 +54,11 @@ export default function useConfirmSheet({
   const params = {input, closeCallback, closeSheet, openSheet};
 
   const sheet = (
-    <Sheet accessibilityLabel="" open={open} onClose={() => closeSheet()}>
+    <Sheet
+      accessibilityLabel={title || 'Sheet'}
+      open={open}
+      onClose={() => closeSheet()}
+    >
       <div className="Avada-Sheet__Wrapper">
         {title && (
           <div className="Avada-Sheet__Header">

@@ -1,4 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, Suspense, lazy, useCallback } from 'react';
 import useFetchApi from '@assets/hooks/api/useFetchApi';
 import useCreateApi from '@assets/hooks/api/useCreateApi';
 import { Page, BlockStack, Card, Box, InlineStack, Text, Button, Banner, Icon, Spinner } from '@shopify/polaris';
@@ -28,16 +28,48 @@ export default function Home() {
     successMsg: 'Sync task started!',
     errorMsg: 'Failed to queue sync task',
     successCallback: () => {
-      fetchApi();
+      const localeCode = selectedLocale || overviewData?.targetLocale || null;
+      if (localeCode) {
+        fetchApi('/translations/overview', { locale: localeCode });
+        return;
+      }
+      fetchApi('/translations/overview');
     }
   });
 
   const shopDomain = overviewData?.shopDomain;
-  const currentLocaleData = (overviewData?.locales || []).find(locale => locale.locale === (selectedLocale || overviewData?.targetLocale)) || (overviewData?.locales || [])[0];
+  const currentLocaleCode = selectedLocale || overviewData?.targetLocale;
+  const currentLocaleSummary = (overviewData?.locales || []).find(locale => locale.locale === currentLocaleCode) || (overviewData?.locales || [])[0];
+  const shouldUseActiveLocaleData = Boolean(
+    overviewData?.activeLocaleData &&
+    currentLocaleSummary?.locale &&
+    overviewData.activeLocaleData.locale === currentLocaleSummary.locale
+  );
+  const currentLocaleData = shouldUseActiveLocaleData
+    ? overviewData.activeLocaleData
+    : currentLocaleSummary;
   const currentLocale = {
-    value: currentLocaleData?.locale,
+    value: currentLocaleSummary?.locale,
     data: currentLocaleData
   };
+  const isSectionsLoading = Boolean(overviewData) && overviewLoading;
+
+  const fetchOverviewByLocale = useCallback((localeCode = null) => {
+    if (localeCode) {
+      return fetchApi('/translations/overview', { locale: localeCode });
+    }
+    return fetchApi('/translations/overview');
+  }, [fetchApi]);
+
+  const handleSelectLocale = useCallback((localeCode) => {
+    setSelectedLocale(localeCode);
+    fetchOverviewByLocale(localeCode).catch(() => {});
+  }, [fetchOverviewByLocale]);
+
+  const handleRefreshOverview = useCallback(() => {
+    const localeCode = currentLocale?.value || overviewData?.targetLocale || null;
+    return fetchOverviewByLocale(localeCode);
+  }, [currentLocale?.value, overviewData?.targetLocale, fetchOverviewByLocale]);
 
   const handleSelectItem = item => {
     setDetail({
@@ -112,10 +144,10 @@ export default function Home() {
           <TranslationOverview
             overviewData={overviewData}
             setOverviewData={setOverviewData}
-            onSelectLocale={setSelectedLocale}
+            onSelectLocale={handleSelectLocale}
             activeLocale={currentLocale.value}
-            onChangeLocale={setSelectedLocale}
-            onRefresh={fetchApi}
+            onChangeLocale={handleSelectLocale}
+            onRefresh={handleRefreshOverview}
           />
         )}
 
@@ -128,18 +160,22 @@ export default function Home() {
           <StoreSection
             activeLocaleData={currentLocale.data}
             onSelectItem={handleSelectItem}
+            isLoading={isSectionsLoading}
           />
           <ProductsSection
             activeLocaleData={currentLocale.data}
             onSelectItem={handleSelectItem}
+            isLoading={isSectionsLoading}
           />
           <CollectionsSection
             activeLocaleData={currentLocale.data}
             onSelectItem={handleSelectItem}
+            isLoading={isSectionsLoading}
           />
           <MarketingSection
             activeLocaleData={currentLocale.data}
             onSelectItem={handleSelectItem}
+            isLoading={isSectionsLoading}
           />
         </Suspense>
       </BlockStack>

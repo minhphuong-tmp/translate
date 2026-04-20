@@ -12,12 +12,19 @@ export default function SubcategoryBlock({
   totalAssets,
   awaiting,
   rows,
+  isLoading = false,
   localePercent,
   localeLabel,
   localeCode,
   reloadingItemId,
   onSelectItem
 }) {
+  const handleSelectRow = row => {
+    if (!onSelectItem) return;
+    if (row.id === reloadingItemId) return;
+    onSelectItem(row);
+  };
+
   return (
     <Card padding="0">
       <SectionHeader
@@ -43,7 +50,14 @@ export default function SubcategoryBlock({
 
         {/* Right: subcategory data */}
         <Box padding="0">
-          {rows.length === 0 ? (
+          {isLoading ? (
+            <Box padding="500">
+              <InlineStack align="center" blockAlign="center" gap="200">
+                <Spinner size="small" accessibilityLabel={`${title} loading`} />
+                <Text as="span" tone="subdued">Loading assets...</Text>
+              </InlineStack>
+            </Box>
+          ) : rows.length === 0 ? (
             <Box padding="500">
               <Text as="p" tone="subdued" alignment="center">No assets found</Text>
             </Box>
@@ -65,6 +79,7 @@ export default function SubcategoryBlock({
                   id={row.id || String(index)}
                   key={row.id || String(index)}
                   position={index}
+                  onClick={() => handleSelectRow(row)}
                 >
                   <IndexTable.Cell>
                     <Text as="span" variant="bodyMd" fontWeight="medium">
@@ -89,7 +104,10 @@ export default function SubcategoryBlock({
                         <Button
                           variant="plain"
                           icon={ChevronRightIcon}
-                          onClick={() => onSelectItem(row)}
+                          onClick={(event) => {
+                            event?.stopPropagation?.();
+                            handleSelectRow(row);
+                          }}
                           accessibilityLabel={`View ${row.subcategory}`}
                         />
                       )}

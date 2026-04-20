@@ -1,0 +1,14 @@
+query ShopId {
+  shop {
+    id
+  }
+}
+
+mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
+  metafieldsSet(metafields: $metafields) {
+    userErrors {
+      field
+      message
+    }
+  }
+}

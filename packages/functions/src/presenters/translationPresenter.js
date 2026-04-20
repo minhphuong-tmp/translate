@@ -6,12 +6,15 @@ import { RESOURCE_TYPE_MAP } from '@functions/const/translationConstants';
  * Extracts title and other translatable content strings, attaching the current translation.
  * @param {object} node     - Raw resource node from Shopify GraphQL
  * @param {string} imageUrl - Optional featured image URL for the resource
+ * @params {string} locale   - Target locale code to filter translations
  * @returns {object} Standardized mapped resource node
  */
-export function mapResourceNode(node, imageUrl = null) {
-  const translationMap = buildShopifyTranslationMap(node.translations);
+export function mapResourceNode(node, imageUrl = null, locale = null) {
+  const translations = resolveTranslations(node.translations || [], locale);
+
+  const translationMap = buildShopifyTranslationMap(translations);
   const titleContent = node.translatableContent?.find(content => content.key === 'title');
-  const titleTranslation = node.translations?.find(translation => translation.key === 'title');
+  const titleTranslation = translations.find(translation => translation.key === 'title');
   return {
     resourceId: node.resourceId,
     title: titleContent?.value || '',
@@ -30,6 +33,17 @@ export function mapResourceNode(node, imageUrl = null) {
         })
       )
   };
+}
+
+function resolveTranslations(translations, locale) {
+  if (!locale) return translations;
+
+  const translationsWithLocale = translations.filter(translation => !!translation?.locale);
+  if (translationsWithLocale.length === 0) {
+    return translations;
+  }
+
+  return translationsWithLocale.filter(translation => translation.locale === locale);
 }
 
 /**
@@ -86,9 +100,9 @@ export function summariseLocale(localeInfo, data) {
   const statsConfig = [
     { key: 'products', type: 'PRODUCT' },
     { key: 'collections', type: 'COLLECTION' },
-    { key: 'pages', type: 'ONLINE_STORE_PAGE' },
-    { key: 'blogs', type: 'ONLINE_STORE_BLOG' },
-    { key: 'articles', type: 'ONLINE_STORE_ARTICLE' }
+    { key: 'pages', type: 'PAGE' },
+    { key: 'blogs', type: 'BLOG' },
+    { key: 'articles', type: 'ARTICLE' }
   ];
 
   let overallTotal = data.store?.total || 0;
@@ -326,7 +340,11 @@ function buildShopifyTranslationMap(translations) {
   const map = {};
   for (const translation of translations || []) {
     if (translation.value) {
-      map[translation.key] = { value: translation.value, updatedAt: translation.updatedAt || '' };
+      map[translation.key] = { 
+        value: translation.value, 
+        updatedAt: translation.updatedAt || '',
+        locale: translation.locale
+      };
     }
   }
   return map;

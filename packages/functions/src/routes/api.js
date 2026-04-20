@@ -31,12 +31,12 @@ export default function apiRouter(isEmbed = false) {
   router.get('/translations/detail', translateController.getTranslationDetail);
   router.put('/translations', validateSaveTranslations, translateController.saveTranslations);
   router.post('/translations/autotranslate', validateAutoTranslate, translateController.autoTranslate);
+  router.get('/translation-status/:statusId', translateController.getTranslationStatus);
 
   router.post('/translations/sync', syncController.syncData);
 
   // Language management routes
   router.get('/locales', localeController.getLocales);
-  router.get('/locales/sync-status', localeController.getSyncStatus);
   router.post('/locales', validateAddLocale, localeController.addLocale);
   router.put('/locales/:id', validateUpdateLocale, localeController.updateLocale);
   router.delete('/locales/:id', localeController.deleteLocale);
@@ -44,6 +44,7 @@ export default function apiRouter(isEmbed = false) {
   // Third-Party Translation routes
   router.get('/custom-translations', customTranslationController.getCustomTranslations);
   router.post('/custom-translations', validateCreateCustomTranslation, customTranslationController.createCustomTranslation);
+  router.post('/custom-translations/autotranslate', validateAutoTranslate, customTranslationController.autoTranslateCustom);
   router.put('/custom-translations/:id', validateUpdateCustomTranslation, customTranslationController.updateCustomTranslation);
   router.delete('/custom-translations/:id', customTranslationController.deleteCustomTranslation);
 

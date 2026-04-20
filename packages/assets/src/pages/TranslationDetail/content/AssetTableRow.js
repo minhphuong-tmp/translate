@@ -31,9 +31,9 @@ const AssetTableRow = memo(({ asset, position, isSelected, currentTranslationVal
                 borderWidth="025"
                 borderColor="border-secondary"
               >
-                <Box maxHeight="350px" overflowY="auto" overflowX="hidden">
+                <div style={{ maxHeight: '350px', overflowY: 'auto', overflowX: 'hidden' }}>
                   <div className="scoped-email-wrapper" dangerouslySetInnerHTML={{ __html: processHtmlOriginal(asset.original) }} />
-                </Box>
+                </div>
               </Box>
             ) : (
               <Box background="bg-surface-secondary" padding="200" borderRadius="200">
@@ -57,7 +57,11 @@ const AssetTableRow = memo(({ asset, position, isSelected, currentTranslationVal
                     KEY
                   </Text>
                   <Text as="span" variant="bodySm" tone="subdued">
-                    {asset.key}
+                    <abbr title={asset.key} style={{ textDecoration: 'none', cursor: 'help' }}>
+                      {asset.key?.length > 40
+                        ? `${asset.key.substring(0, 15)}...${asset.key.substring(asset.key.length - 15)}`
+                        : asset.key}
+                    </abbr>
                   </Text>
                 </InlineStack>
               </Box>

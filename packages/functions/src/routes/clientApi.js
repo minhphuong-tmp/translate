@@ -12,4 +12,5 @@ router.get('/health', clientApiController.health);
 
 router.get('/custom-translations', customTranslationClientController.getDictionary);
 
+
 export default router;

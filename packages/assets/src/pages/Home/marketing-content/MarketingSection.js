@@ -2,10 +2,10 @@ import React from 'react';
 import { CollectionIcon } from '@shopify/polaris-icons';
 import SubcategoryBlock from '../components/SubcategoryBlock';
 
-export default function MarketingSection({ activeLocaleData, reloadingItemId, onSelectItem }) {
-  const pageStats = activeLocaleData?.stats?.find(stat => stat.type === 'ONLINE_STORE_PAGE');
-  const blogStats = activeLocaleData?.stats?.find(stat => stat.type === 'ONLINE_STORE_BLOG');
-  const articleStats = activeLocaleData?.stats?.find(stat => stat.type === 'ONLINE_STORE_ARTICLE');
+export default function MarketingSection({ activeLocaleData, reloadingItemId, onSelectItem, isLoading = false }) {
+  const pageStats = activeLocaleData?.stats?.find(stat => stat.type === 'PAGE');
+  const blogStats = activeLocaleData?.stats?.find(stat => stat.type === 'BLOG');
+  const articleStats = activeLocaleData?.stats?.find(stat => stat.type === 'ARTICLE');
 
   const pages = activeLocaleData?.pages?.nodes || [];
   const blogs = activeLocaleData?.blogs?.nodes || [];
@@ -58,6 +58,7 @@ export default function MarketingSection({ activeLocaleData, reloadingItemId, on
       totalAssets={marketingTotal}
       awaiting={marketingAwaiting}
       rows={marketingRows}
+      isLoading={isLoading}
       localePercent={marketingPercent}
       localeLabel={activeLocaleData?.name}
       localeCode={activeLocaleData?.locale}

@@ -31,7 +31,6 @@
     "css-loader": "^6.10.0",
     "dotenv": "^16.0.3",
     "sass": "^1.71.0",
-    "sass-embedded": "^1.85.1",
     "sass-loader": "^14.2.1",
     "style-loader": "^3.3.4"
   }

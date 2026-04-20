@@ -6,7 +6,7 @@ const SIDEBAR_GROUPS = [
     getItems: (data) => data?.store?.subcategories?.map((subcategory) => ({
       id: subcategory.id,
       label: subcategory.label,
-      data: { ...subcategory, subcategory: subcategory.label }
+      data: { ...subcategory, subcategory: subcategory.label, resourceType: 'STORE' }
     }))
   },
   {
@@ -16,7 +16,7 @@ const SIDEBAR_GROUPS = [
     getItems: (data) => data?.collections?.nodes?.map((collection) => ({
       id: collection.resourceId,
       label: collection.title,
-      data: collection
+      data: { ...collection, resourceType: 'COLLECTION' }
     }))
   },
   {
@@ -26,7 +26,7 @@ const SIDEBAR_GROUPS = [
     getItems: (data) => data?.products?.nodes?.map((product) => ({
       id: product.resourceId,
       label: product.title,
-      data: product
+      data: { ...product, resourceType: 'PRODUCT' }
     }))
   },
   {
@@ -35,7 +35,7 @@ const SIDEBAR_GROUPS = [
     tone: 'info',
     getItems: (data) => {
       const items = [];
-      const formatSubcategory = (id, label, nodes, contextLabel) => {
+      const formatSubcategory = (id, label, nodes, contextLabel, resourceType) => {
         if (nodes?.length > 0) {
           items.push({
             id,
@@ -43,6 +43,7 @@ const SIDEBAR_GROUPS = [
             data: {
               id,
               subcategory: label,
+              resourceType,
               nodes: nodes.flatMap((node) =>
                 (node.nodes || []).map((childNode) => ({ ...childNode, context: node.title || contextLabel }))
               )
@@ -50,9 +51,9 @@ const SIDEBAR_GROUPS = [
           });
         }
       };
-      formatSubcategory('pages', 'Pages', data?.pages?.nodes, 'Page');
-      formatSubcategory('blogs', 'Blog titles', data?.blogs?.nodes, 'Blog');
-      formatSubcategory('articles', 'Blog posts', data?.articles?.nodes, 'Article');
+      formatSubcategory('pages', 'Pages', data?.pages?.nodes, 'Page', 'PAGE');
+      formatSubcategory('blogs', 'Blog titles', data?.blogs?.nodes, 'Blog', 'BLOG');
+      formatSubcategory('articles', 'Blog posts', data?.articles?.nodes, 'Article', 'ARTICLE');
       return items;
     }
   }

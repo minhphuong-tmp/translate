@@ -106,7 +106,7 @@ module.exports = {
           {
             loader: 'sass-loader',
             options: {
-              implementation: require('sass-embedded'),
+              implementation: require('sass'),
               sassOptions: {
                 includePaths: [
                   path.resolve(__dirname, '../../assets/src/styles'),

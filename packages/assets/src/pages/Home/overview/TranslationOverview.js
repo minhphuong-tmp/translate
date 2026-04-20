@@ -1,26 +1,16 @@
-import React, { useState, useCallback, useMemo } from 'react';
-import {
-  Banner, Card, BlockStack, InlineStack,
-  Text, Badge, Select, IndexTable, Box,
-  Button, Popover, ActionList, Thumbnail,
-  Modal
-} from '@shopify/polaris';
-import { UploadIcon, ChevronDownIcon } from '@shopify/polaris-icons';
+import React, { useState, useCallback } from 'react';
+import { Card, BlockStack, InlineStack, Text, Badge, Select, Box, Button, Popover, ActionList, Modal, IndexTable } from '@shopify/polaris';
+import { ChevronDownIcon } from '@shopify/polaris-icons';
 import useCreateApi from '@assets/hooks/api/useCreateApi';
 import useEditApi from '@assets/hooks/api/useEditApi';
 import useDeleteApi from '@assets/hooks/api/useDeleteApi';
 import { AVAILABLE_LOCALES } from '@assets/const/locales';
+import { getLocaleDisplayName } from '@assets/const/locales';
 import useInput from '@assets/hooks/form/useInput';
 import TranslationRow from './TranslationRow';
 import { buildFlagImg } from '@assets/helpers/utils/buildFlagImg';
 
-export default function TranslationOverview({
-  overviewData,
-  setOverviewData,
-  onSelectLocale,
-  activeLocale,
-  onRefresh
-}) {
+export default function TranslationOverview({ overviewData, setOverviewData, onSelectLocale, activeLocale, onRefresh }) {
   const [input, handleInputChange] = useInput({ locale: '' });
   const [popoverActive, setPopoverActive] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -92,8 +82,7 @@ export default function TranslationOverview({
           if (shopLocale.locale === locale) {
             return {
               ...shopLocale,
-              published: newPublished,
-              isStatsLoading: true
+              published: newPublished
             };
           }
           return shopLocale;
@@ -109,6 +98,7 @@ export default function TranslationOverview({
   };
 
   const currentLocale = overviewData.locales.find(locale => locale.locale === activeLocale) || overviewData.locales[0];
+  const currentLocaleDisplayName = getLocaleDisplayName(currentLocale?.locale, currentLocale?.name) || 'Select Language';
 
   return (
     <BlockStack gap="400">
@@ -139,18 +129,18 @@ export default function TranslationOverview({
                     icon={ChevronDownIcon}
                     iconPosition="right"
                   >
-                    <InlineStack gap="200" blockAlign="center">
-                      {buildFlagImg({ locale: currentLocale?.locale, altText: 'Flag' })}
-                      <Text as="span">{currentLocale?.name || 'Select Language'}</Text>
-                    </InlineStack>
-                  </Button>
+                      <InlineStack gap="200" blockAlign="center">
+                        {buildFlagImg({ locale: currentLocale?.locale, altText: 'Flag' })}
+                        <Text as="span">{currentLocaleDisplayName}</Text>
+                      </InlineStack>
+                    </Button>
                 }
                 onClose={togglePopoverActive}
                 autofocusTarget="first-node"
               >
                 <ActionList
                   items={overviewData.locales.map(locale => ({
-                    content: locale.name,
+                    content: getLocaleDisplayName(locale.locale, locale.name),
                     prefix: buildFlagImg({
                       locale: locale.locale,
                       altText: locale.name
@@ -208,10 +198,6 @@ export default function TranslationOverview({
                 </Modal>
               </Box>
 
-              {/* 2C. Bulk Publish Button */}
-              <Button variant="primary" icon={UploadIcon}>
-                Publish All Translations
-              </Button>
             </InlineStack>
           </InlineStack>
         </Box>

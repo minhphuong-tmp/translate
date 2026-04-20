@@ -2,7 +2,7 @@ import React from 'react';
 import { StoreIcon } from '@shopify/polaris-icons';
 import SubcategoryBlock from '../components/SubcategoryBlock';
 
-export default function StoreSection({ activeLocaleData, reloadingItemId, onSelectItem }) {
+export default function StoreSection({ activeLocaleData, reloadingItemId, onSelectItem, isLoading = false }) {
   const storeSubcategories = (activeLocaleData?.store?.subcategories || []).map(subcategory => ({
     id: subcategory.id,
     subcategory: subcategory.label,
@@ -24,6 +24,7 @@ export default function StoreSection({ activeLocaleData, reloadingItemId, onSele
       totalAssets={storeTotal}
       awaiting={storeAwaiting}
       rows={storeSubcategories}
+      isLoading={isLoading}
       localePercent={storePercent}
       localeLabel={activeLocaleData?.name}
       localeCode={activeLocaleData?.locale}

@@ -14,6 +14,20 @@ mutation translationsRegister($resourceId: ID!, $translations: [TranslationInput
   }
 }
 
+mutation translationsDelete($translations: [TranslationIdentifierInput!]!) {
+  translationsDelete(translations: $translations) {
+    deletedTranslations {
+      key
+      locale
+    }
+    userErrors {
+      field
+      message
+      code
+    }
+  }
+}
+
 
 query ProductImages($ids: [ID!]!) {
   nodes(ids: $ids) {

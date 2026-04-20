@@ -13,11 +13,15 @@ api_version = "2026-01"
 
   [[webhooks.subscriptions]]
   topics = [ "app/uninstalled" ]
-  uri = "/auth/webhook/app/uninstalled"
+  uri = "/webhook/app/uninstalled"
+
+  [[webhooks.subscriptions]]
+  topics = [ "bulk_operations/finish" ]
+  uri = "/webhook/bulk-operations/finish"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_translations,write_translations,read_locales,write_locales,read_products,write_products,read_themes,write_themes,read_content,write_content,read_metaobjects,write_metaobjects"
+scopes = "read_content,read_locales,read_metaobjects,read_products,read_themes,read_translations,write_content,write_locales,write_metaobjects,write_products,write_themes,write_translations,read_script_tags,write_script_tags"
 use_legacy_install_flow = false
 
 [auth]

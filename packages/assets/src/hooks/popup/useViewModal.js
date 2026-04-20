@@ -35,6 +35,7 @@ export default function useViewModal({
       open={open}
       onClose={() => handleClose()}
       title={title}
+      accessibilityLabel={typeof title === 'string' && title.trim() ? title : 'View modal'}
       secondaryActions={[{ content: 'Close', onAction: () => handleClose() }]}
     >
       {content}

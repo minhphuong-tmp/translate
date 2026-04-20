@@ -2,7 +2,7 @@ import React from 'react';
 import { ProductIcon } from '@shopify/polaris-icons';
 import ItemListBlock from '../components/ItemListBlock';
 
-export default function ProductsSection({ activeLocaleData, reloadingItemId, onSelectItem }) {
+export default function ProductsSection({ activeLocaleData, reloadingItemId, onSelectItem, isLoading = false }) {
   const productStats = activeLocaleData?.stats?.find(stat => stat.type === 'PRODUCT');
   const products = activeLocaleData?.products?.nodes || [];
 
@@ -20,6 +20,7 @@ export default function ProductsSection({ activeLocaleData, reloadingItemId, onS
       awaiting={productsAwaiting}
       statPercent={productsPercent}
       items={products}
+      isLoading={isLoading}
       reloadingItemId={reloadingItemId}
       onSelectItem={onSelectItem}
       localeLabel={activeLocaleData?.name}

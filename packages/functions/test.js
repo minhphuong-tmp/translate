@@ -1,1 +1,0 @@
-const fetch = require('node-fetch'); fetch('http://localhost:5101/ai-translate-b6af4/us-central1/enqueueSubscriber', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { type: 'xyz', shopId: 'test' } }) }).then(res => res.text().then(text => console.log('Status:', res.status, 'Body:', text))).catch(console.error);

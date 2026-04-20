@@ -1,14 +1,9 @@
 import { getAllCustomTranslations } from '../repositories/customTranslationRepository';
 
-const SHOP_ID_QUERY = `query { shop { id } }`;
+import { loadGraphQL } from '@functions/helpers/graphql/graphqlHelpers';
 
-const METAFIELDS_SET_MUTATION = `
-  mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
-    metafieldsSet(metafields: $metafields) {
-      userErrors { field message }
-    }
-  }
-`;
+const SHOP_ID_QUERY = loadGraphQL('/customDictionary.graphql', 'ShopId');
+const METAFIELDS_SET_MUTATION = loadGraphQL('/customDictionary.graphql', 'MetafieldsSet');
 
 /**
  * Syncs all active custom translations to a Shopify shop-level metafield
@@ -20,43 +15,43 @@ const METAFIELDS_SET_MUTATION = `
  */
 export async function syncCustomTranslations(shopify, shopId) {
   try {
-    const allTranslations = await getAllCustomTranslations(shopId);
-
-    // Build locale → originalText → translatedText dictionary
-    const dictionary = {};
-    for (const item of allTranslations) {
-      if (item.status !== 'active') continue;
-
-      const { originalText, translations } = item;
-
-      for (const [locale, translatedText] of Object.entries(translations)) {
-        if (!translatedText || translatedText === '[object Object]') continue;
-        if (!dictionary[locale]) dictionary[locale] = {};
-        dictionary[locale][originalText] = translatedText;
-      }
-    }
-
-    // Fetch shop GID and upsert metafield in parallel-friendly single mutation
-    const { shop } = await shopify.graphql(SHOP_ID_QUERY);
-
-    const result = await shopify.graphql(METAFIELDS_SET_MUTATION, {
-      metafields: [{
-        ownerId: shop.id,
-        namespace: 'avada_translate',
-        key: 'custom_dictionary',
-        value: JSON.stringify(dictionary),
-        type: 'json'
-      }]
-    });
-
-    if (result?.metafieldsSet?.userErrors?.length) {
-      console.error('[MetafieldsSet] Errors:', result.metafieldsSet.userErrors);
-      return false;
-    }
-
+    const dictionary = await buildCustomDictionary(shopId);
+    await saveCustomDictionaryMetafield(shopify, dictionary);
     return true;
   } catch (error) {
-    console.error(error);
+    console.error('[CustomDict] Failed to sync:', error.message);
     return false;
   }
+}
+
+async function buildCustomDictionary(shopId) {
+  const allTranslations = await getAllCustomTranslations(shopId);
+  const dictionary = {};
+
+  for (const { status, originalText, translations } of allTranslations) {
+    if (status !== 'active') continue;
+
+    for (const [locale, translatedText] of Object.entries(translations)) {
+      if (!translatedText || translatedText === '[object Object]') continue;
+
+      if (!dictionary[locale]) dictionary[locale] = {};
+      dictionary[locale][originalText] = translatedText;
+    }
+  }
+
+  return dictionary;
+}
+
+async function saveCustomDictionaryMetafield(shopify, dictionary) {
+  const { shop } = await shopify.graphql(SHOP_ID_QUERY);
+
+  await shopify.graphql(METAFIELDS_SET_MUTATION, {
+    metafields: [{
+      ownerId: shop.id,
+      namespace: 'avada_translate',
+      key: 'custom_dictionary',
+      value: JSON.stringify(dictionary),
+      type: 'json'
+    }]
+  });
 }

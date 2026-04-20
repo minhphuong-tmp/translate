@@ -7,6 +7,11 @@ service cloud.firestore {
       allow write: if false; // Only backend (Admin SDK) can write
     }
 
+    match /translationDetailStatus/{statusId} {
+      allow read: if true;
+      allow write: if false; // Only backend (Admin SDK) can write
+    }
+
     // Default deny for all other collections
     match /{document=**} {
       allow read, write: if false;

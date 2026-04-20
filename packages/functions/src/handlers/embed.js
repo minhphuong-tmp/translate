@@ -5,12 +5,11 @@ import appConfig from '../config/app';
 import render from 'koa-ejs';
 import path from 'path';
 import fetch from 'node-fetch';
+import https from 'https';
 
-console.log('NODE_ENV', process.env.NODE_ENV);
-
-if (process.env.NODE_ENV === 'development') {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-}
+const insecureEmbedFetchAgent = process.env.NODE_ENV === 'development'
+  ? new https.Agent({ rejectUnauthorized: false })
+  : null;
 
 // Initialize all demand configuration for an application
 const app = new App();
@@ -27,14 +26,12 @@ app.use(createErrorHandler());
 app.use(async ctx => {
   const shop = ctx.query.shop;
   ctx.set('Content-Security-Policy', `frame-ancestors https://${shop} https://admin.shopify.com;`);
-  if (process.env.NODE_ENV === 'development') {
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-  }
 
   const embedData = await fetch(`https://${appConfig.baseUrl}/embed-template.html`, {
     headers: {
       'Cache-Control': 'max-age=300' // Cache for 1 hour
     },
+    ...(insecureEmbedFetchAgent ? { agent: insecureEmbedFetchAgent } : {}),
     cf: {
       // Cache on Cloudflare if you're using it
       cacheTtl: 300,

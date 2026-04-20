@@ -146,10 +146,11 @@ export default function CustomTranslation() {
 
         if (targets.length === 0) continue;
 
-        const res = await api('/translations/autotranslate', {
+        const res = await api('/custom-translations/autotranslate', {
           method: 'POST',
           body: {
             items: targets.map(item => ({ id: item.id, text: item.originalText })),
+            resourceType: 'CUSTOM_TRANSLATIONS',
             sourceLocale: 'en',
             locale: locale.locale
           }
@@ -361,6 +362,7 @@ export default function CustomTranslation() {
           open={!!editingItem}
           onClose={() => setEditingItem(null)}
           title={`Edit translations — "${editingItem.originalText}"`}
+          accessibilityLabel="Edit translations modal"
           primaryAction={{
             content: 'Save translations',
             onAction: handleSaveEdit,

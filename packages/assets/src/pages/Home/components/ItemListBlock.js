@@ -13,6 +13,7 @@ export default function ItemListBlock({
   awaiting,
   statPercent,
   items,
+  isLoading = false,
   reloadingItemId,
   onSelectItem,
   localeLabel,
@@ -42,9 +43,16 @@ export default function ItemListBlock({
         </Box>
 
         {/* Right column: scrollable items list */}
-        <Scrollable shadow style={{ height: '280px' }} focusable>
+        <Scrollable shadow={!isLoading} style={{ height: '280px' }} focusable>
           <BlockStack gap="0">
-            {items.length === 0 ? (
+            {isLoading ? (
+              <Box padding="500">
+                <InlineStack align="center" blockAlign="center" gap="200">
+                  <Spinner size="small" accessibilityLabel={`${title} loading`} />
+                  <Text as="span" tone="subdued">Loading assets...</Text>
+                </InlineStack>
+              </Box>
+            ) : items.length === 0 ? (
               <Box padding="500">
                 <Text as="p" tone="subdued" alignment="center">No assets found</Text>
               </Box>

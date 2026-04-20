@@ -1,4 +1,4 @@
-import {initShopify} from '@functions/services/shopifyService';
+import { initShopify } from '@functions/services/shopifyService';
 import appConfig from '@functions/config/app';
 
 /**
@@ -10,21 +10,60 @@ const WEBHOOK_LIST = [
 ];
 
 /**
+ * Normalizes webhook URLs so comparisons are stable.
+ * @param {string} address
+ * @returns {string}
+ */
+function normalizeWebhookAddress(address) {
+  if (!address) return '';
+  return String(address).replace(/\/+$/, '');
+}
+
+function normalizeBaseUrl(baseUrl) {
+  const normalized = normalizeWebhookAddress(baseUrl);
+  if (!normalized) return '';
+  if (/^https?:\/\//i.test(normalized)) {
+    return normalized;
+  }
+  return `https://${normalized}`;
+}
+
+/**
  * @param {Object} shopify - Shopify API client
  * @param {string} topic
  * @param {string} webhookUrl
  * @returns {Promise<void>}
  */
 async function registerOneWebhook(shopify, topic, webhookUrl) {
-  const existing = await shopify.webhook.list({topic});
+  const existing = await shopify.webhook.list({ topic });
+  const normalizedTarget = normalizeWebhookAddress(webhookUrl);
 
-  const outdated = existing.filter(webhook => webhook.address !== webhookUrl);
-  await Promise.all(outdated.map(webhook => shopify.webhook.delete(webhook.id)));
+  const matching = [];
+  const outdated = [];
+  existing.forEach(webhook => {
+    const normalizedAddress = normalizeWebhookAddress(webhook.address);
+    if (normalizedAddress === normalizedTarget) {
+      matching.push(webhook);
+      return;
+    }
+    outdated.push(webhook);
+  });
 
-  const isRegistered = existing.some(webhook => webhook.address === webhookUrl);
-  if (isRegistered) return;
+  const duplicateMatching = matching.slice(1);
+  const webhooksToDelete = [...outdated, ...duplicateMatching];
+  if (webhooksToDelete.length > 0) {
+    await Promise.all(webhooksToDelete.map(webhook => shopify.webhook.delete(webhook.id)));
+  }
 
-  await shopify.webhook.create({topic, address: webhookUrl, format: 'json'});
+  if (duplicateMatching.length > 0 || outdated.length > 0) {
+    console.log(
+      `[Webhook] Topic ${topic}: removed ${outdated.length} outdated and ${duplicateMatching.length} duplicate subscription(s).`
+    );
+  }
+
+  if (matching.length > 0) return;
+
+  await shopify.webhook.create({ topic, address: webhookUrl, format: 'json' });
 }
 
 /**
@@ -34,10 +73,15 @@ async function registerOneWebhook(shopify, topic, webhookUrl) {
 export async function registerWebhooks(shopData) {
   try {
     const shopify = initShopify(shopData);
+    const baseUrl = normalizeBaseUrl(appConfig.baseUrl);
+    if (!baseUrl) {
+      console.warn('[Webhook] Missing APP_BASE_URL. Skip webhook registration.');
+      return;
+    }
 
     await Promise.all(
-      WEBHOOK_LIST.map(({topic, path}) =>
-        registerOneWebhook(shopify, topic, `${appConfig.baseUrl}${path}`)
+      WEBHOOK_LIST.map(({ topic, path }) =>
+        registerOneWebhook(shopify, topic, `${baseUrl}${path}`)
       )
     );
   } catch (error) {

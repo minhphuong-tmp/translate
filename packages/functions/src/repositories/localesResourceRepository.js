@@ -107,63 +107,74 @@ export async function getShopLocaleResourceOverview(shopId, targetLocale = null)
   }
 }
 
-// Note: Removed getStoreResources and getSingleResource corresponding to live fetch migration
+const groupByResource = (translations) =>
+  translations.reduce((acc, trans) => {
+    if (!trans?.resourceId) return acc;
+    if (!acc[trans.resourceId]) acc[trans.resourceId] = {};
+    acc[trans.resourceId][trans.key] = trans.value;
+    return acc;
+  }, {});
+
+const buildDocUpdate = (data, transMap) => {
+  const titleKey = data.titleKey || 'title';
+  const titleValue = transMap[titleKey];
+  const fallbackTitleValue = transMap.title;
+  const firstEditedValue = Object.values(transMap).find(value => typeof value === 'string' && value.trim() !== '');
+  const translatedTitle = titleValue !== undefined
+    ? titleValue
+    : (fallbackTitleValue !== undefined ? fallbackTitleValue : firstEditedValue);
+
+  if (translatedTitle === undefined) return null;
+
+  return {
+    translatedTitle,
+    updatedAt: new Date(),
+  };
+};
+
+const sanitizeId = (id) => String(id).replace(/\//g, '_');
+
+const batchUpdateTranslations = async (firestore, collection, shopId, locale, entries) => {
+  const docRefs = entries.map(([resourceId]) => {
+    const docId = `${shopId}__${locale}__${sanitizeId(resourceId)}`;
+    return collection.doc(docId);
+  });
+
+  const docSnapshots = await firestore.getAll(...docRefs);
+  const batch = firestore.batch();
+
+  docSnapshots.forEach((snap, i) => {
+    if (!snap.exists) return;
+    const update = buildDocUpdate(snap.data(), entries[i][1]);
+    if (update) batch.update(snap.ref, update);
+  });
+
+  await batch.commit();
+};
 
 /**
  * Updates metadata for corresponding translatable resources in Firestore.
  * Since we no longer cache full HTML nodes locally, we only update top-level metadata 
  * (like `translatedTitle` and `updatedAt`).
- * @param {string} shopId
- * @param {string} locale
- * @param {Array<Object>} translations - [{ resourceId, key, value, translatableContentDigest }]
+ * @param {Object} params - { translations, shopId, locale }
  * @returns {Promise<{success: boolean, error?: string}>}
  */
 export async function updateTranslationsToFirestore(shopId, locale, translations) {
   try {
-    if (!translations || translations.length === 0) return { success: true };
+    if (!translations?.length) return { success: true };
+
+    const translationsByResource = groupByResource(translations);
+    const entries = Object.entries(translationsByResource);
+    if (!entries.length) return { success: true };
 
     const firestore = getFirestore();
     const collection = getCollection(firestore);
 
-    const translationsByResource = translations.reduce((acc, trans) => {
-      if (!trans || !trans.resourceId) return acc;
-      if (!acc[trans.resourceId]) acc[trans.resourceId] = {};
-      acc[trans.resourceId][trans.key] = trans.value;
-      return acc;
-    }, {});
+    await batchUpdateTranslations(firestore, collection, shopId, locale, entries);
 
-    const entries = Object.entries(translationsByResource);
-    if (entries.length === 0) return { success: true };
-
-    const sanitizeId = id => String(id).replace(/\//g, '_');
-    const docRefs = entries.map(([resourceId]) => {
-      const docId = `${shopId}__${locale}__${sanitizeId(resourceId)}`;
-      return collection.doc(docId);
-    });
-
-    const docSnapshots = await firestore.getAll(...docRefs);
-
-    const batch = firestore.batch();
-    docSnapshots.forEach((snap, i) => {
-      if (!snap.exists) return;
-
-      const [, transMap] = entries[i];
-      const data = snap.data();
-
-      const docUpdate = { updatedAt: new Date() };
-
-      const titleKey = data.titleKey || 'title';
-      if (transMap[titleKey] !== undefined) {
-        docUpdate.translatedTitle = transMap[titleKey];
-      }
-
-      batch.update(snap.ref, docUpdate);
-    });
-
-    await batch.commit();
     return { success: true };
   } catch (e) {
-    console.error(e);
+    console.error(`[Repo] Failed to update translations to Firestore:`, e);
     return { success: false, error: e.message };
   }
 }
@@ -189,7 +200,6 @@ export async function deleteShopLocales(shopId, locale) {
 
     const BATCH_LIMIT = 500;
 
-    // Chunks are independent — commit all deletes in parallel
     await Promise.all(
       chunk(snapshot.docs, BATCH_LIMIT).map(docBatch => {
         const batch = firestore.batch();
@@ -199,6 +209,56 @@ export async function deleteShopLocales(shopId, locale) {
     );
 
     return { success: true, count: snapshot.size };
+  } catch (e) {
+    console.error(e);
+    return { success: false, count: 0, error: e.message };
+  }
+}
+
+/**
+ * Deletes locale resources outside of the allowed resource type scope.
+ * @param {string} shopId
+ * @param {string} locale
+ * @param {Array<string>} allowedResourceTypes
+ * @returns {Promise<{success: boolean, count: number, error?: string}>}
+ */
+export async function deleteLocaleResourcesOutsideScope(shopId, locale, allowedResourceTypes = []) {
+  try {
+    if (!shopId || !locale) {
+      return { success: true, count: 0 };
+    }
+
+    const allowedTypes = new Set(allowedResourceTypes.filter(Boolean));
+    if (allowedTypes.size === 0) {
+      return { success: true, count: 0 };
+    }
+
+    const firestore = getFirestore();
+    const collection = getCollection(firestore);
+    const snapshot = await collection
+      .where('shopId', '==', shopId)
+      .where('locale', '==', locale)
+      .get();
+
+    if (snapshot.empty) {
+      return { success: true, count: 0 };
+    }
+
+    const staleDocs = snapshot.docs.filter(doc => !allowedTypes.has(doc.data()?.resourceType));
+    if (staleDocs.length === 0) {
+      return { success: true, count: 0 };
+    }
+
+    const BATCH_LIMIT = 500;
+    await Promise.all(
+      chunk(staleDocs, BATCH_LIMIT).map(docBatch => {
+        const batch = firestore.batch();
+        docBatch.forEach(doc => batch.delete(doc.ref));
+        return batch.commit();
+      })
+    );
+
+    return { success: true, count: staleDocs.length };
   } catch (e) {
     console.error(e);
     return { success: false, count: 0, error: e.message };

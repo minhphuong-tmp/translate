@@ -2,7 +2,7 @@ import React from 'react';
 import { CollectionIcon } from '@shopify/polaris-icons';
 import ItemListBlock from '../components/ItemListBlock';
 
-export default function CollectionsSection({ activeLocaleData, reloadingItemId, onSelectItem }) {
+export default function CollectionsSection({ activeLocaleData, reloadingItemId, onSelectItem, isLoading = false }) {
   const collectionStats = activeLocaleData?.stats?.find(stat => stat.type === 'COLLECTION');
   const collections = activeLocaleData?.collections?.nodes || [];
 
@@ -20,6 +20,7 @@ export default function CollectionsSection({ activeLocaleData, reloadingItemId, 
       awaiting={collectionsAwaiting}
       statPercent={collectionsPercent}
       items={collections}
+      isLoading={isLoading}
       reloadingItemId={reloadingItemId}
       onSelectItem={onSelectItem}
       localeLabel={activeLocaleData?.name}

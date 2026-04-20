@@ -2,11 +2,17 @@ import { getCurrentShopData } from '@functions/helpers/auth';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import { initShopify } from '@functions/services/shopifyService';
 import { fetchShopifyLocales } from '@functions/services/translationService';
+import { registerWebhooks } from '@functions/services/webhookService';
+import appConfig from '@functions/config/app';
 
 export async function syncData(ctx) {
   try {
     const shopData = getCurrentShopData(ctx);
     const shopify = initShopify(shopData);
+    if (appConfig.baseUrl && !appConfig.baseUrl.startsWith('http')) {
+      appConfig.baseUrl = `https://${appConfig.baseUrl}`;
+    }
+    await registerWebhooks(shopData);
 
     const { targetLocales } = await fetchShopifyLocales(shopify);
     if (!targetLocales || targetLocales.length === 0) {
@@ -14,21 +20,12 @@ export async function syncData(ctx) {
       return;
     }
 
-    await Promise.all(
-      targetLocales.map((targetLocale, index) =>
-        enqueueTask({
-          data: {
-            type: 'SYNC_ONE_LANGUAGE',
-            shopId: shopData.id,
-            locale: targetLocale.locale,
-            localeName: targetLocale.name
-          },
-          opts: { scheduleDelaySeconds: index * 2 }
-        }).catch(err =>
-          console.error(`[SyncData] Failed to enqueue ${targetLocale.locale}:`, err.message)
-        )
-      )
-    );
+    await enqueueTask({
+      data: {
+        type: 'SYNC_ALL_LANGUAGES',
+        shopId: shopData.id
+      }
+    });
 
     ctx.body = {
       success: true,

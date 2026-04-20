@@ -60,14 +60,24 @@ export const api = createApi();
 export function getHost() {
   const isProduction = import.meta.env.VITE_NODE_ENV === 'production';
   if (isProduction) {
-    return new URLSearchParams(location.search).get('host');
+    return normalizeHost(new URLSearchParams(location.search).get('host'));
   }
 
-  const localStorageHost = localStorage.getItem('avada-dev-host');
-  const host = new URLSearchParams(location.search).get('host') || localStorageHost;
-  localStorage.setItem('avada-dev-host', host);
+  const queryHost = normalizeHost(new URLSearchParams(location.search).get('host'));
+  const localStorageHost = normalizeHost(localStorage.getItem('avada-dev-host'));
+  const host = queryHost || localStorageHost;
+
+  if (queryHost) {
+    localStorage.setItem('avada-dev-host', queryHost);
+  }
 
   return host;
+}
+
+function normalizeHost(hostValue) {
+  if (!hostValue) return null;
+  if (hostValue === 'null' || hostValue === 'undefined') return null;
+  return hostValue;
 }
 
 /**

@@ -3,6 +3,8 @@ import { getCurrentShopData } from '@functions/helpers/auth';
 import { initShopify } from '@functions/services/shopifyService';
 import { syncCustomTranslations } from '@functions/services/customTranslationService';
 
+import { translateItems } from '@functions/services/groqService';
+
 export async function getCustomTranslations(ctx) {
   try {
     const shop = getCurrentShopData(ctx);
@@ -22,6 +24,29 @@ export async function getCustomTranslations(ctx) {
     };
   } catch (e) {
     console.error(e.message);
+    ctx.body = { success: false, error: e.message };
+  }
+}
+
+/**
+ * Handle direct (synchronous) auto-translation for custom translations
+ * @param ctx
+ * @returns {Promise<void>}
+ */
+export async function autoTranslateCustom(ctx) {
+  try {
+    const { locale, items, sourceLocale } = ctx.req.body;
+
+    if (!items || !items.length) {
+      ctx.body = { success: true, results: [] };
+      return;
+    }
+
+    const results = await translateItems(items, sourceLocale || 'en', locale);
+
+    ctx.body = { success: true, results };
+  } catch (e) {
+    console.error(`[autoTranslateCustom] Error: ${e.message}`);
     ctx.body = { success: false, error: e.message };
   }
 }

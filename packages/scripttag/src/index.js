@@ -5,6 +5,7 @@ import DisplayManager from './managers/DisplayManager';
 import CustomTranslationManager from './managers/CustomTranslationManager';
 
 async function init() {
+  console.log('[AVADA Translate] V4 - Storefront Script Loaded');
   try {
     const currentLocale = window.AVADA_CURRENT_LOCALE || '';
     const customDictionary = window.AVADA_CUSTOM_DICTIONARY || {};

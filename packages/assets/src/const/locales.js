@@ -108,3 +108,44 @@ export function getLocaleCountryCode(locale) {
   };
   return map[locale] || null;
 }
+
+const languageDisplayNames = typeof Intl !== 'undefined'
+  ? new Intl.DisplayNames(['en'], { type: 'language' })
+  : null;
+
+const regionDisplayNames = typeof Intl !== 'undefined'
+  ? new Intl.DisplayNames(['en'], { type: 'region' })
+  : null;
+
+/**
+ * Returns a user-friendly full locale name.
+ * Falls back to Shopify-provided name or locale code.
+ */
+export function getLocaleDisplayName(locale, fallbackName = '') {
+  if (fallbackName && fallbackName !== locale) {
+    return fallbackName;
+  }
+
+  if (!locale || !languageDisplayNames) {
+    return fallbackName || locale || '';
+  }
+
+  const normalized = String(locale).replace('_', '-');
+  const [languageCode, regionCode] = normalized.split('-');
+
+  const languageName = languageDisplayNames.of(languageCode);
+  if (!languageName) {
+    return fallbackName || locale;
+  }
+
+  if (!regionCode || !regionDisplayNames) {
+    return languageName;
+  }
+
+  const regionName = regionDisplayNames.of(regionCode.toUpperCase());
+  if (!regionName) {
+    return languageName;
+  }
+
+  return `${languageName} (${regionName})`;
+}

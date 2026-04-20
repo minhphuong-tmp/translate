@@ -91,3 +91,32 @@ export async function deleteLocaleSyncStatus(shopId, locale) {
     console.log(e);
   }
 }
+
+/**
+ * Gets the next locale with status 'pending' for a shop.
+ * Used for sequential bulk synchronization.
+ *
+ * @param {string} shopId
+ * @returns {Promise<Object|null>}
+ */
+export async function getNextPendingLocale(shopId) {
+  try {
+    const snapshot = await getCollection()
+      .where('shopId', '==', shopId)
+      .where('status', '==', 'pending')
+      .get();
+
+    if (snapshot.empty) return null;
+
+    // Sort in memory to avoid needing a composite index
+    const docs = snapshot.docs.map(doc => prepareDoc({ doc }));
+    docs.sort((a, b) => (a.updatedAt?.toDate?.() || a.updatedAt) - (b.updatedAt?.toDate?.() || b.updatedAt));
+
+    return docs[0];
+  } catch (e) {
+    console.log('[Repo] Failed to get next pending locale:', e);
+    return null;
+  }
+}
+
+
