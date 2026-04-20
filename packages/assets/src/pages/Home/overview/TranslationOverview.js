@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { Card, BlockStack, InlineStack, Text, Badge, Select, Box, Button, Popover, ActionList, Modal, IndexTable } from '@shopify/polaris';
 import { ChevronDownIcon } from '@shopify/polaris-icons';
 import useCreateApi from '@assets/hooks/api/useCreateApi';
@@ -7,14 +7,37 @@ import useDeleteApi from '@assets/hooks/api/useDeleteApi';
 import { AVAILABLE_LOCALES } from '@assets/const/locales';
 import { getLocaleDisplayName } from '@assets/const/locales';
 import useInput from '@assets/hooks/form/useInput';
+import useLocaleSyncStatuses from '@assets/hooks/utils/useLocaleSyncStatuses';
 import TranslationRow from './TranslationRow';
-import { buildFlagImg } from '@assets/helpers/utils/buildFlagImg';
+import { useStore } from '@assets/reducers/storeReducer';
+import LocaleFlag from '../components/LocaleFlag';
 
 export default function TranslationOverview({ overviewData, setOverviewData, onSelectLocale, activeLocale, onRefresh }) {
+  const { state } = useStore();
+  const shopId = state.shop?.id;
+  const liveStatuses = useLocaleSyncStatuses(shopId);
   const [input, handleInputChange] = useInput({ locale: '' });
   const [popoverActive, setPopoverActive] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [targetActionLocale, setTargetActionLocale] = useState(null);
+
+  const localesWithLiveStats = useMemo(() => {
+    if (!overviewData?.locales) return [];
+
+    return overviewData.locales.map(localeObj => {
+      const live = liveStatuses[localeObj.locale];
+      if (!live) return localeObj;
+
+      return {
+        ...localeObj,
+        status: live.status ?? localeObj.status,
+        percent: live.percent ?? localeObj.percent,
+        totalTranslated: live.totalTranslated ?? localeObj.totalTranslated,
+        totalAssets: live.totalAssets ?? localeObj.totalAssets,
+        errorMessage: live.errorMessage || null
+      };
+    });
+  }, [overviewData?.locales, liveStatuses]);
 
   const togglePopoverActive = useCallback(() => {
     setPopoverActive(active => !active)
@@ -97,7 +120,7 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
     setTargetActionLocale(null);
   };
 
-  const currentLocale = overviewData.locales.find(locale => locale.locale === activeLocale) || overviewData.locales[0];
+  const currentLocale = localesWithLiveStats.find(locale => locale.locale === activeLocale) || localesWithLiveStats[0];
   const currentLocaleDisplayName = getLocaleDisplayName(currentLocale?.locale, currentLocale?.name) || 'Select Language';
 
   return (
@@ -112,7 +135,7 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
               <Text variant="headingMd" as="h2">
                 Languages
               </Text>
-              <Badge tone="info-tertiary">{overviewData.locales.length}</Badge>
+              <Badge tone="info-tertiary">{localesWithLiveStats.length}</Badge>
             </InlineStack>
 
             {/* 2. Top Right Actions (Switcher, Add, Publish) */}
@@ -125,12 +148,12 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
                 active={popoverActive}
                 activator={
                   <Button
-                    onClick={togglePopoverActive}
-                    icon={ChevronDownIcon}
-                    iconPosition="right"
-                  >
+                      onClick={togglePopoverActive}
+                      icon={ChevronDownIcon}
+                      iconPosition="right"
+                    >
                       <InlineStack gap="200" blockAlign="center">
-                        {buildFlagImg({ locale: currentLocale?.locale, altText: 'Flag' })}
+                        <LocaleFlag locale={currentLocale?.locale} altText="Flag" />
                         <Text as="span">{currentLocaleDisplayName}</Text>
                       </InlineStack>
                     </Button>
@@ -139,12 +162,9 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
                 autofocusTarget="first-node"
               >
                 <ActionList
-                  items={overviewData.locales.map(locale => ({
+                  items={localesWithLiveStats.map(locale => ({
                     content: getLocaleDisplayName(locale.locale, locale.name),
-                    prefix: buildFlagImg({
-                      locale: locale.locale,
-                      altText: locale.name
-                    }),
+                    prefix: <LocaleFlag locale={locale.locale} altText={locale.name} />,
                     onAction: () => {
                       onSelectLocale(locale.locale);
                       setPopoverActive(false);
@@ -182,7 +202,7 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
                         options={[
                           { label: 'Select a language...', value: '', disabled: true },
                           ...AVAILABLE_LOCALES.filter(
-                            availableLocale => !overviewData.locales.some(
+                            availableLocale => !localesWithLiveStats.some(
                               shopLocale => shopLocale.locale === availableLocale.value
                             )
                           )
@@ -204,9 +224,9 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
 
         {/* --- MAIN DATA TABLE: Languages List --- */}
         <IndexTable
-          resourceName={{ singular: 'language', plural: 'languages' }}
-          itemCount={overviewData.locales.length}
-          selectable={false}
+            resourceName={{ singular: 'language', plural: 'languages' }}
+            itemCount={localesWithLiveStats.length}
+            selectable={false}
           headings={[
             { title: 'Language' },
             { title: 'Status', alignment: 'center' },
@@ -214,7 +234,7 @@ export default function TranslationOverview({ overviewData, setOverviewData, onS
             { title: 'Actions', alignment: 'center' }
           ]}
         >
-          {overviewData.locales.map((localeObj, index) => (
+          {localesWithLiveStats.map((localeObj, index) => (
             <TranslationRow
               key={localeObj.locale}
               localeObj={localeObj}

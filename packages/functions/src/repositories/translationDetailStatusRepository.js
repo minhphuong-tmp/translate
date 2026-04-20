@@ -1,11 +1,11 @@
-import admin from 'firebase-admin';
+import { Firestore } from '@google-cloud/firestore';
 import { prepareDoc } from './helper';
 
 let _firestore = null;
 let _collectionRef = null;
 
 function getFirestore() {
-  if (!_firestore) _firestore = admin.firestore();
+  if (!_firestore) _firestore = new Firestore();
   return _firestore;
 }
 
@@ -59,12 +59,10 @@ export async function createStatus(shopId, data = {}) {
 export async function updateStatusResults(statusId, results, updates = {}) {
   try {
     if (!statusId) {
-      console.warn('[Repo] updateStatusResults: statusId is null/undefined');
       return;
     }
 
     const docRef = getCollection().doc(statusId);
-    console.log(`[Repo] Updating status ${statusId} at path: ${docRef.path}`);
 
     const sanitizedData = {
       updatedAt: new Date(),
@@ -75,9 +73,7 @@ export async function updateStatusResults(statusId, results, updates = {}) {
       sanitizedData.results = results;
     }
 
-    console.log(`[Repo] Writing to Firestore with merge data:`, Object.keys(sanitizedData));
     await docRef.set(sanitizedData, { merge: true });
-    console.log(`[Repo] Successfully wrote status ${statusId} to Firestore`);
   } catch (e) {
     console.error(`[Repo] Failed to update translationDetailStatus ${statusId}:`, e);
     throw e;
@@ -111,22 +107,15 @@ export async function updateStatusError(statusId, error) {
 export async function getStatus(statusId) {
   try {
     if (!statusId) {
-      console.warn('[Repo] getStatus: statusId is null/undefined');
       return null;
     }
 
-    const docRef = getCollection().doc(statusId);
-    console.log(`[Repo] Getting status at path: ${docRef.path}`);
-
-    const doc = await docRef.get();
+    const doc = await getCollection().doc(statusId).get();
     if (!doc.exists) {
-      console.log(`[Repo] Status document ${statusId} does not exist`);
       return null;
     }
 
-    const data = prepareDoc({ doc });
-    console.log(`[Repo] Retrieved status ${statusId}:`, { status: data.status, resultsCount: Object.keys(data.results || {}).length });
-    return data;
+    return prepareDoc({ doc });
   } catch (e) {
     console.error(`[Repo] Failed to get translationDetailStatus ${statusId}:`, e);
     return null;

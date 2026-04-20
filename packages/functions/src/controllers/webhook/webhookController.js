@@ -1,5 +1,4 @@
 import { enqueueTask } from '@functions/services/cloudTaskService';
-import { claimWebhookDelivery } from '@functions/repositories/webhookDeliveryRepository';
 
 /**
  * Handle app/uninstalled webhook
@@ -42,23 +41,12 @@ export async function bulkOperationsFinish(ctx) {
 
     console.log(`[Webhook] Received bulk_operations/finish for ${shopifyDomain}. Payload ID: ${payloadId}`);
 
-    const claimed = await claimWebhookDelivery(deliveryKey, {
-      shopifyDomain,
-      topic: 'bulk_operations/finish',
-      bulkOperationId: payloadId
-    });
-
-    if (!claimed) {
-      console.log(`[Webhook] Duplicate bulk_operations/finish skipped for ${shopifyDomain}. Payload ID: ${payloadId}`);
-      ctx.body = { success: true };
-      return;
-    }
-
     enqueueTask({
       data: {
         type: 'BULK_OPERATIONS_FINISH',
         shopifyDomain,
         bulkOperationId: payloadId,
+        deliveryKey,
         resultUrl: payload.url || null,
         errorCode: payload.error_code || null,
         status: payload.status || null,

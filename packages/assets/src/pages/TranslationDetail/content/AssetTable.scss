@@ -39,6 +39,11 @@
     max-height: 350px;
     overflow-y: auto;
   }
+
+  &__key-abbr {
+    text-decoration: none;
+    cursor: help;
+  }
 }
 
 .liquid-badge {

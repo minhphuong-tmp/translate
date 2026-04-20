@@ -15,13 +15,14 @@ function toDate(value) {
 }
 
 /**
- * Acquires a short-lived refill lock for a shop.
- * Returns false when another worker holds an unexpired lock.
+ * Checks if a shop is currently busy with a refill operation.
+ * If not busy, it acquires a short-lived lock and returns false.
+ * If already busy, returns true.
  *
  * @param {string} shopId
  * @returns {Promise<boolean>}
  */
-export async function acquireRefillLock(shopId) {
+export async function isShopBusy(shopId) {
   const lockRef = getCollection().doc(shopId);
   const now = Date.now();
   const lockedUntil = new Date(now + LOCK_TTL_MS);
@@ -31,7 +32,7 @@ export async function acquireRefillLock(shopId) {
     const currentLockedUntil = toDate(snapshot.data()?.lockedUntil);
 
     if (currentLockedUntil && currentLockedUntil.getTime() > now) {
-      return false;
+      return true;
     }
 
     transaction.set(
@@ -44,16 +45,16 @@ export async function acquireRefillLock(shopId) {
       { merge: true }
     );
 
-    return true;
+    return false;
   });
 }
 
 /**
- * Releases refill lock for a shop.
+ * Sets the shop free by releasing the refill lock.
  *
  * @param {string} shopId
  * @returns {Promise<void>}
  */
-export async function releaseRefillLock(shopId) {
+export async function setShopFree(shopId) {
   await getCollection().doc(shopId).delete();
 }

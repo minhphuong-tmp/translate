@@ -27,12 +27,10 @@ export default async function subscribeBackgroundHandling(event) {
         break;
 
       case 'SEND_ANALYTICS':
-        console.info(`[PubSub] RECEIVE: SEND_ANALYTICS for shop: ${shopId}`);
         await saveTranslationAnalytics(data.payload);
         break;
 
       case 'SEND_NOTIFICATION':
-        console.info(`[PubSub] RECEIVE: SEND_NOTIFICATION for shop: ${shopId}`);
         await sendTranslationCompleteEmail(data.payload);
         break;
       default:

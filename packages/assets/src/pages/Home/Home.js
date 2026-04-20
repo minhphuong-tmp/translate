@@ -3,6 +3,7 @@ import useFetchApi from '@assets/hooks/api/useFetchApi';
 import useCreateApi from '@assets/hooks/api/useCreateApi';
 import { Page, BlockStack, Card, Box, InlineStack, Text, Button, Banner, Icon, Spinner } from '@shopify/polaris';
 import { RefreshIcon, StoreIcon } from '@shopify/polaris-icons';
+import useProductsInfinitePagination from './hooks/useProductsInfinitePagination';
 
 import HomeSkeleton from './HomeSkeleton';
 import TranslationOverview from './overview/TranslationOverview';
@@ -14,12 +15,14 @@ const CollectionsSection = lazy(() => import('./collections/CollectionsSection')
 const ProductsSection = lazy(() => import('./products/ProductsSection'));
 const MarketingSection = lazy(() => import('./marketing-content/MarketingSection'));
 
+const PRODUCTS_PAGE_SIZE = 3;
+
 export default function Home() {
   const [selectedLocale, setSelectedLocale] = useState(null);
   const [detail, setDetail] = useState(null);
 
   const { data: overviewData, loading: overviewLoading, setData: setOverviewData, fetchApi } = useFetchApi({
-    url: '/translations/overview',
+    url: `/translations/overview?productsLimit=${PRODUCTS_PAGE_SIZE}`,
     defaultData: null
   });
 
@@ -30,10 +33,10 @@ export default function Home() {
     successCallback: () => {
       const localeCode = selectedLocale || overviewData?.targetLocale || null;
       if (localeCode) {
-        fetchApi('/translations/overview', { locale: localeCode });
+        fetchApi('/translations/overview', { locale: localeCode, productsLimit: PRODUCTS_PAGE_SIZE });
         return;
       }
-      fetchApi('/translations/overview');
+      fetchApi('/translations/overview', { productsLimit: PRODUCTS_PAGE_SIZE });
     }
   });
 
@@ -53,17 +56,28 @@ export default function Home() {
     data: currentLocaleData
   };
   const isSectionsLoading = Boolean(overviewData) && overviewLoading;
+  const productPageInfo = currentLocaleData?.products?.pageInfo || {};
+  const hasMoreProducts = Boolean(productPageInfo.hasNextPage);
+
+  const { loadingMoreProducts, handleLoadMoreProducts } = useProductsInfinitePagination({
+    currentLocaleValue: currentLocale?.value,
+    currentLocaleData,
+    hasMoreProducts,
+    setOverviewData,
+    pageSize: PRODUCTS_PAGE_SIZE
+  });
 
   const fetchOverviewByLocale = useCallback((localeCode = null) => {
+    const baseParams = { productsLimit: PRODUCTS_PAGE_SIZE };
     if (localeCode) {
-      return fetchApi('/translations/overview', { locale: localeCode });
+      return fetchApi('/translations/overview', { ...baseParams, locale: localeCode });
     }
-    return fetchApi('/translations/overview');
+    return fetchApi('/translations/overview', baseParams);
   }, [fetchApi]);
 
   const handleSelectLocale = useCallback((localeCode) => {
     setSelectedLocale(localeCode);
-    fetchOverviewByLocale(localeCode).catch(() => {});
+    fetchOverviewByLocale(localeCode).catch(() => { });
   }, [fetchOverviewByLocale]);
 
   const handleRefreshOverview = useCallback(() => {
@@ -165,6 +179,9 @@ export default function Home() {
           <ProductsSection
             activeLocaleData={currentLocale.data}
             onSelectItem={handleSelectItem}
+            hasMoreItems={hasMoreProducts}
+            loadingMore={loadingMoreProducts}
+            onLoadMore={handleLoadMoreProducts}
             isLoading={isSectionsLoading}
           />
           <CollectionsSection

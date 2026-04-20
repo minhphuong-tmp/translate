@@ -1,5 +1,5 @@
 import React from 'react';
-import {Button, Icon, LegacyStack, Link, Text, Thumbnail, TopBar} from '@shopify/polaris';
+import {Button, Icon, InlineStack, Link, Text, Thumbnail, TopBar} from '@shopify/polaris';
 import PropTypes from 'prop-types';
 import {BugIcon, MenuIcon, PaymentIcon, XIcon} from '@shopify/polaris-icons';
 import isLocal from '@assets/helpers/isLocal';
@@ -40,27 +40,27 @@ export default function AppTopBar({isNavOpen, toggleOpenNav}) {
               </Link>
             </Text>
             {isLocal && (
-              <LegacyStack alignment="center">
+              <InlineStack align="center">
                 <Button url="/dev_zone" icon={BugIcon} variant="plain" />
-              </LegacyStack>
+              </InlineStack>
             )}
           </div>
           <div className="Avada-TopBar__Icons">
-            <LegacyStack alignment="center" spacing="extraTight">
+            <InlineStack align="center" gap="100">
               <Button url={docLink} external variant="plain">
                 <Thumbnail source={InfoIcon} size="small" alt="" />
               </Button>
               <Button onClick={() => openNewsSheet()} variant="plain">
                 <Thumbnail source={NotificationIcon} size="small" alt="" />
               </Button>
-            </LegacyStack>
+            </InlineStack>
           </div>
           {isShopUpgradable(shop) && (
             <Button url="/subscription">
-              <LegacyStack alignment="center">
+              <InlineStack align="center" gap="100">
                 <Icon source={PaymentIcon} />
-                <LegacyStack.Item>Subscription</LegacyStack.Item>
-              </LegacyStack>
+                <Text as="span" variant="bodyMd">Subscription</Text>
+              </InlineStack>
             </Button>
           )}
           {newsSheet}

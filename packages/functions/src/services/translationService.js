@@ -1,13 +1,17 @@
-import { saveLocales, getShopLocaleResourceOverview, updateTranslationsToFirestore, deleteLocaleResourcesOutsideScope } from '@functions/repositories/localesResourceRepository';
+import { saveLocales, getShopLocaleResourceOverview, updateTranslationsToFirestore } from '@functions/repositories/localesResourceRepository';
 import { getShopById } from '@functions/repositories/shopRepository';
 import { initShopify } from '@functions/services/shopifyService';
 import { loadGraphQL } from '@functions/helpers/graphql/graphqlHelpers';
 import { RESOURCE_TYPE_MAP } from '@functions/const/translationConstants';
 import { chunkArray } from '@functions/helpers/translationHelpers';
 import { mapResourceNode, categorizeShopifyStore, buildOverviewResult, summariseLocale, formatRawResources } from '@functions/presenters/translationPresenter';
-import { updateLocaleSyncStatusAndStats, getLocaleSyncStatus } from '@functions/repositories/localeSyncStatusRepository';
+import {
+  updateLocaleSyncStatusAndStats,
+  getLocaleSyncStatus,
+  getLocaleSyncStatusesByLocales
+} from '@functions/repositories/localeSyncStatusRepository';
 import { fetchProductImageMap } from '@functions/helpers/imageHelpers';
-import { enqueueBulkTranslationQuery, refillBulkOperationsPool, MAX_CONCURRENT_BULK_OPERATIONS } from '@functions/services/bulkOperationService';
+import { prepareSyncContext, refillBulkOperationsPool, MAX_CONCURRENT_BULK_OPERATIONS } from '@functions/services/bulkOperationService';
 import { cleanupStaleBulkOperations, cleanupAllBulkOperations } from '@functions/repositories/bulkSyncRepository';
 import { cleanupStaleLocaleJobs, cleanupAllLocaleJobs } from '@functions/repositories/bulkLocaleJobRepository';
 import appConfig from '@functions/config/app';
@@ -25,7 +29,6 @@ const STORE_RESOURCE_TYPES = Object.keys(RESOURCE_TYPE_MAP).filter(
 );
 const CONCURRENT_UPLOADS = 5;
 const MAX_CONCURRENT_FETCHES = 5;
-const SCOPED_SYNC_RESOURCE_TYPES = Object.keys(RESOURCE_TYPE_MAP);
 
 
 /**
@@ -37,14 +40,13 @@ const SCOPED_SYNC_RESOURCE_TYPES = Object.keys(RESOURCE_TYPE_MAP);
 export async function fetchTranslationOverview(shopify, shopId, preferredLocale = null) {
   const { shopLocales, primaryLocale, targetLocales } = await fetchShopifyLocales(shopify);
   const targetLocale = resolveTargetLocale(targetLocales, preferredLocale);
+  const targetLocaleCodes = targetLocales.map(ref => ref.locale);
 
-  const [syncStatuses, activeLocaleResources, primaryLocaleStatus] = await Promise.all([
-    Promise.all(targetLocales.map(ref => getLocaleSyncStatus(shopId, ref.locale))),
+  const [statusByLocale, activeLocaleResources, primaryLocaleStatus] = await Promise.all([
+    getLocaleSyncStatusesByLocales(shopId, targetLocaleCodes),
     targetLocale ? getShopLocaleResourceOverview(shopId, targetLocale) : Promise.resolve([]),
     primaryLocale ? getLocaleSyncStatus(shopId, primaryLocale) : Promise.resolve(null)
   ]);
-
-  const statusByLocale = buildStatusByLocale(targetLocales, syncStatuses);
 
   const locales = targetLocales.map(localeInfo =>
     buildLocaleSummaryFromStatus(localeInfo, statusByLocale[localeInfo.locale])
@@ -81,19 +83,51 @@ export async function fetchTranslationOverview(shopify, shopId, preferredLocale 
   };
 }
 
+export function paginateOverviewProducts(overviewData, productsLimit = 0, productsCursor = null) {
+  const requestedLimit = Number(productsLimit) || 0;
+  if (requestedLimit <= 0) return overviewData;
+
+  const activeLocaleData = overviewData?.activeLocaleData;
+  const productData = activeLocaleData?.products;
+  const productNodes = productData?.nodes || [];
+  if (productNodes.length === 0) return overviewData;
+
+  let startIndex = 0;
+  if (productsCursor) {
+    const cursorIndex = productNodes.findIndex(node => node.resourceId === productsCursor);
+    if (cursorIndex >= 0) {
+      startIndex = cursorIndex + 1;
+    }
+  }
+
+  const pageNodes = productNodes.slice(startIndex, startIndex + requestedLimit);
+  const consumedCount = startIndex + pageNodes.length;
+  const hasNextPage = consumedCount < productNodes.length;
+  const endCursor = pageNodes.length > 0 ? pageNodes[pageNodes.length - 1].resourceId : null;
+
+  return {
+    ...overviewData,
+    activeLocaleData: {
+      ...activeLocaleData,
+      products: {
+        ...productData,
+        totalCount: productData.totalCount ?? productNodes.length,
+        nodes: pageNodes,
+        pageInfo: {
+          hasNextPage,
+          endCursor
+        }
+      }
+    }
+  };
+}
+
 function resolveTargetLocale(targetLocales, preferredLocale) {
   if (!targetLocales?.length) return null;
   if (preferredLocale && targetLocales.some(locale => locale.locale === preferredLocale)) {
     return preferredLocale;
   }
   return targetLocales[0].locale;
-}
-
-function buildStatusByLocale(targetLocales, syncStatuses) {
-  return targetLocales.reduce((accumulator, localeInfo, index) => {
-    accumulator[localeInfo.locale] = syncStatuses[index] || null;
-    return accumulator;
-  }, {});
 }
 
 function buildLocaleSummaryFromStatus(localeInfo, syncStatus) {
@@ -575,8 +609,6 @@ export async function syncAllLanguagesShopifyToFirestore(shopId) {
       `[Sync] Selected ${localesToSync.length}/${targetLocales.length} target locale(s). Limit: ${localeLimit || 'all'}.`
     );
 
-    await cleanupLocaleResourcesToCurrentScope(shopId, localesToSync);
-
     await Promise.all(
       localesToSync.map(localeInfo =>
         updateLocaleSyncStatusAndStats(shopId, localeInfo.locale, 'pending', {
@@ -592,7 +624,7 @@ export async function syncAllLanguagesShopifyToFirestore(shopId) {
 
     const localeJobs = await Promise.all(
       localesToSync.map(localeInfo =>
-        enqueueBulkTranslationQuery(shopify, {
+        prepareSyncContext(shopify, {
           shopId,
           shopifyDomain: shopData.shopifyDomain || shopData.id,
           locale: localeInfo.locale,
@@ -605,32 +637,12 @@ export async function syncAllLanguagesShopifyToFirestore(shopId) {
       `[Sync] Queued ${localeJobs.length} locale jobs for ${shopId}. Starting pool with concurrency ${MAX_CONCURRENT_BULK_OPERATIONS}.`
     );
 
-    const forcedJobs = appConfig.shopifyResetQueueBeforeSync ? localeJobs : null;
-    await refillBulkOperationsPool(shopify, shopId, forcedJobs);
+    if (appConfig.shopifyResetQueueBeforeSync) {
+      await refillBulkOperationsPool(shopify, shopId, localeJobs);
+    } else {
+      await refillBulkOperationsPool(shopify, shopId, null);
+    }
   } catch (e) {
     console.error('[Sync] General failure in syncAllLanguagesShopifyToFirestore:', e.message);
   }
-}
-
-/**
- * Removes stale locale metadata that is outside the current scoped sync resource types.
- * @param {string} shopId
- * @param {Array<{locale: string}>} localesToSync
- * @returns {Promise<void>}
- */
-async function cleanupLocaleResourcesToCurrentScope(shopId, localesToSync) {
-  const cleanupResults = await Promise.all(
-    localesToSync.map(localeInfo =>
-      deleteLocaleResourcesOutsideScope(shopId, localeInfo.locale, SCOPED_SYNC_RESOURCE_TYPES)
-    )
-  );
-
-  const staleRemoved = cleanupResults.reduce((sum, result) => sum + (result.count || 0), 0);
-  if (staleRemoved === 0) {
-    return;
-  }
-
-  console.log(
-    `[Sync] Removed ${staleRemoved} stale locale resource doc(s) outside scope [${SCOPED_SYNC_RESOURCE_TYPES.join(', ')}] for shop: ${shopId}`
-  );
 }

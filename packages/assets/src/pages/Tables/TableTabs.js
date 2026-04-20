@@ -1,6 +1,6 @@
 import React, {useMemo} from 'react';
 import {useHistory} from 'react-router-dom';
-import {Tabs} from '@shopify/polaris';
+import {Box, Tabs} from '@shopify/polaris';
 import * as PropTypes from 'prop-types';
 
 const tabs = [
@@ -15,9 +15,9 @@ export default function TableTabs({tab}) {
   const onSelectTab = tabId => history.push('/tables' + (tabId ? `/${tabId}` : ''));
 
   return (
-    <div style={{margin: '-18px 0 4px -11px'}}>
+    <Box paddingBlockEnd="100">
       <Tabs tabs={tabs} selected={selectedTab} onSelect={index => onSelectTab(tabs[index].id)} />
-    </div>
+    </Box>
   );
 }
 

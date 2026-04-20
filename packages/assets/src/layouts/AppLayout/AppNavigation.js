@@ -1,6 +1,6 @@
 import React from 'react';
 import {Navigation} from '@shopify/polaris';
-import {useHistory, useLocation} from 'react-router-dom';
+import {useLocation} from 'react-router-dom';
 import {ArrowLeftIcon, HomeIcon} from '@shopify/polaris-icons';
 import '@assets/styles/layout/navigation.scss';
 import {useStore} from '@assets/reducers/storeReducer';
@@ -15,7 +15,6 @@ import {getMenuIcon} from '@assets/const/menuIcons';
  * @constructor
  */
 export default function AppNavigation() {
-  const history = useHistory();
   const {pathname} = useLocation();
   const {state} = useStore();
   const {shop} = state;
@@ -60,7 +59,8 @@ export default function AppNavigation() {
             {
               icon: ArrowLeftIcon,
               label: 'Back to Shopify',
-              onClick: () => window.open(`https://${getDomain(shop)}/admin`)
+              url: `https://${getDomain(shop)}/admin`,
+              external: true
             }
           ]}
         />
@@ -70,17 +70,16 @@ export default function AppNavigation() {
         separator
         items={[
           {
-            url: '/',
+            url: getUrl('/'),
             icon: HomeIcon,
             label: 'Dashboard',
-            selected: location.pathname === getUrl('/'),
-            onClick: () => history.push('/')
+            selected: pathname === getUrl('/')
           },
           ...navigationLinks.map(link => ({
             url: link.destination,
             icon: getMenuIcon(link.destination)(),
             label: link.label,
-            selected: location.pathname === getUrl(link.destination)
+            selected: pathname === getUrl(link.destination)
           }))
         ].reduce(prepareMenu, [])}
       />

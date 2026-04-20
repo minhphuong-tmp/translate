@@ -73,8 +73,8 @@ export const enqueueSubscriber = onTaskDispatched(
       maxAttempts: 1
     },
     rateLimits: {
-      maxDispatchesPerSecond: 500,
-      maxConcurrentDispatches: 1000
+      maxDispatchesPerSecond: 20,
+      maxConcurrentDispatches: 40
     }
   },
   enqueueHandler

@@ -56,7 +56,8 @@ export async function createOne(ctx) {
 export async function updateOne(ctx) {
   try {
     const {id, ...data} = ctx.req.body;
-    await updateSubscription(id, data);
+    const shopId = getCurrentShop(ctx);
+    await updateSubscription(shopId, id, data);
     return (ctx.body = {success: true});
   } catch (e) {
     console.error(e.message);
@@ -71,7 +72,8 @@ export async function updateOne(ctx) {
 export async function deleteOne(ctx) {
   try {
     const {id} = ctx.params;
-    await deleteSubscription(id);
+    const shopId = getCurrentShop(ctx);
+    await deleteSubscription(shopId, id);
     return (ctx.body = {success: true});
   } catch (e) {
     console.error(e.message);

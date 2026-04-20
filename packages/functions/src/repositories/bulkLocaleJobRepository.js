@@ -3,6 +3,7 @@ import { formatDateFields } from '@avada/firestore-utils';
 
 const COLLECTION_NAME = 'bulkLocaleJobs';
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+const MAX_BATCH_DELETE_SIZE = 450;
 let firestore = null;
 let collectionRef = null;
 
@@ -16,6 +17,26 @@ function getCollection() {
     collectionRef = firestore.collection(COLLECTION_NAME);
   }
   return collectionRef;
+}
+
+/**
+ * Deletes docs in chunks to stay below Firestore batch limits.
+ * @param {Array<import('@google-cloud/firestore').QueryDocumentSnapshot>} docs
+ * @returns {Promise<number>}
+ */
+async function deleteDocsInChunks(docs = []) {
+  if (!Array.isArray(docs) || docs.length === 0) return 0;
+
+  let deletedCount = 0;
+  for (let i = 0; i < docs.length; i += MAX_BATCH_DELETE_SIZE) {
+    const chunk = docs.slice(i, i + MAX_BATCH_DELETE_SIZE);
+    const batch = getCollection().firestore.batch();
+    chunk.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+    deletedCount += chunk.length;
+  }
+
+  return deletedCount;
 }
 
 /**
@@ -156,11 +177,7 @@ export async function cleanupStaleLocaleJobs(shopId) {
 
   if (snapshot.empty) return 0;
 
-  const batch = getCollection().firestore.batch();
-  snapshot.docs.forEach(doc => batch.delete(doc.ref));
-  await batch.commit();
-
-  return snapshot.size;
+  return deleteDocsInChunks(snapshot.docs);
 }
 
 /**
@@ -176,9 +193,5 @@ export async function cleanupAllLocaleJobs(shopId) {
 
   if (snapshot.empty) return 0;
 
-  const batch = getCollection().firestore.batch();
-  snapshot.docs.forEach(doc => batch.delete(doc.ref));
-  await batch.commit();
-
-  return snapshot.size;
+  return deleteDocsInChunks(snapshot.docs);
 }

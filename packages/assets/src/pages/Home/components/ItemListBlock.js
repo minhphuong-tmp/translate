@@ -1,5 +1,5 @@
-import React from 'react';
-import { Card, InlineStack, BlockStack, Text, Thumbnail, Spinner, Box, InlineGrid, Icon, Scrollable, ResourceList, ResourceItem } from '@shopify/polaris';
+import React, { useCallback, useRef } from 'react';
+import { Card, InlineStack, BlockStack, Text, Thumbnail, Spinner, Box, InlineGrid, Icon, ResourceList, ResourceItem } from '@shopify/polaris';
 import { ImageIcon, ChevronRightIcon } from '@shopify/polaris-icons';
 import SectionHeader from './SectionHeader';
 import LocaleHeader from './LocaleHeader';
@@ -13,12 +13,57 @@ export default function ItemListBlock({
   awaiting,
   statPercent,
   items,
+  enableInfiniteScroll = false,
+  totalItemCount,
+  hasMoreItems = false,
+  loadingMore = false,
+  onLoadMore,
   isLoading = false,
   reloadingItemId,
   onSelectItem,
   localeLabel,
   localeCode
 }) {
+  const wasNearBottomRef = useRef(false);
+  const totalCount = totalItemCount ?? items.length;
+  const visibleItems = items;
+
+  const handleScrolledToBottom = useCallback(async () => {
+    if (!enableInfiniteScroll) return;
+    if (!hasMoreItems) return;
+    if (loadingMore) return;
+    if (!onLoadMore) return;
+
+    await onLoadMore();
+  }, [enableInfiniteScroll, hasMoreItems, loadingMore, onLoadMore]);
+
+  const isShowingPartialList = enableInfiniteScroll && hasMoreItems;
+  const listMaxHeight = enableInfiniteScroll ? '220px' : '280px';
+  const scrollBottomOffset = 24;
+
+  const handleListScroll = useCallback((event) => {
+    if (!enableInfiniteScroll) return;
+    const { scrollTop, clientHeight, scrollHeight } = event.currentTarget;
+    const isNearBottom = scrollTop + clientHeight >= scrollHeight - scrollBottomOffset;
+
+    if (!isNearBottom) {
+      wasNearBottomRef.current = false;
+      return;
+    }
+
+    if (wasNearBottomRef.current) return;
+    wasNearBottomRef.current = true;
+    handleScrolledToBottom();
+  }, [enableInfiniteScroll, handleScrolledToBottom]);
+
+  const handleListWheel = useCallback((event) => {
+    if (!enableInfiniteScroll) return;
+    if (event.deltaY <= 0) return;
+    if (!isShowingPartialList) return;
+    if (loadingMore) return;
+    handleScrolledToBottom();
+  }, [enableInfiniteScroll, isShowingPartialList, loadingMore, handleScrolledToBottom]);
+
   return (
     <Card padding="0">
       <SectionHeader
@@ -43,7 +88,15 @@ export default function ItemListBlock({
         </Box>
 
         {/* Right column: scrollable items list */}
-        <Scrollable shadow={!isLoading} style={{ height: '280px' }} focusable>
+        <div
+          style={{
+            maxHeight: listMaxHeight,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain'
+          }}
+          onScroll={handleListScroll}
+          onWheel={handleListWheel}
+        >
           <BlockStack gap="0">
             {isLoading ? (
               <Box padding="500">
@@ -59,7 +112,7 @@ export default function ItemListBlock({
             ) : (
               <ResourceList
                 resourceName={{ singular: 'asset', plural: 'assets' }}
-                items={items}
+                items={visibleItems}
                 renderItem={(item) => (
                   <ResourceItem
                     id={item.resourceId}
@@ -95,8 +148,24 @@ export default function ItemListBlock({
                 )}
               />
             )}
+            {enableInfiniteScroll && items.length > 0 ? (
+              <Box paddingBlockStart="150" paddingBlockEnd="200" paddingInlineStart="400" paddingInlineEnd="400">
+                <Text as="p" variant="bodySm" tone="subdued" alignment="center">
+                  {loadingMore
+                    ? 'Loading more...'
+                    : `Showing ${visibleItems.length}/${totalCount}${isShowingPartialList ? ' - scroll to load more' : ''}`}
+                </Text>
+                {loadingMore ? (
+                  <Box paddingBlockStart="100">
+                    <InlineStack align="center" blockAlign="center">
+                      <Spinner size="small" accessibilityLabel="Loading more products" />
+                    </InlineStack>
+                  </Box>
+                ) : null}
+              </Box>
+            ) : null}
           </BlockStack>
-        </Scrollable>
+        </div>
       </InlineGrid>
     </Card>
   );

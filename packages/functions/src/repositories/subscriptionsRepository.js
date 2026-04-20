@@ -44,25 +44,37 @@ export async function addSubscription(shopId, data) {
 }
 
 /**
+ * @param shopId
  * @param id
  * @param data
  * @returns {Promise<void>}
  */
-export async function updateSubscription(id, data) {
-  await getCollection()
-    .doc(id)
-    .update({
-      ...data,
-      updatedAt: new Date()
-    });
+export async function updateSubscription(shopId, id, data) {
+  const docRef = getCollection().doc(id);
+  const doc = await docRef.get();
+
+  if (!doc.exists || doc.data()?.shopId !== shopId) {
+    throw new Error('Subscription not found');
+  }
+
+  await docRef.update({
+    ...data,
+    updatedAt: new Date()
+  });
 }
 
 /**
+ * @param shopId
  * @param id
  * @returns {Promise<void>}
  */
-export async function deleteSubscription(id) {
-  await getCollection()
-    .doc(id)
-    .delete();
+export async function deleteSubscription(shopId, id) {
+  const docRef = getCollection().doc(id);
+  const doc = await docRef.get();
+
+  if (!doc.exists || doc.data()?.shopId !== shopId) {
+    throw new Error('Subscription not found');
+  }
+
+  await docRef.delete();
 }

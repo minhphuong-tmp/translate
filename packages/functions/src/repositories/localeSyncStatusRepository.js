@@ -1,11 +1,11 @@
-import admin from 'firebase-admin';
+import { Firestore } from '@google-cloud/firestore';
 import { prepareDoc } from './helper';
 
 let _firestore = null;
 let _collectionRef = null;
 
 function getFirestore() {
-  if (!_firestore) _firestore = admin.firestore();
+  if (!_firestore) _firestore = new Firestore();
   return _firestore;
 }
 
@@ -76,6 +76,37 @@ export async function getLocaleSyncStatus(shopId, locale) {
 }
 
 /**
+ * Get sync status map for multiple locales in one round-trip.
+ * @param {string} shopId
+ * @param {string[]} locales
+ * @returns {Promise<Object<string, Object|null>>}
+ */
+export async function getLocaleSyncStatusesByLocales(shopId, locales = []) {
+  try {
+    if (!shopId || !Array.isArray(locales) || locales.length === 0) {
+      return {};
+    }
+
+    const uniqueLocales = [...new Set(locales.filter(Boolean))];
+    if (uniqueLocales.length === 0) {
+      return {};
+    }
+
+    const docRefs = uniqueLocales.map(locale => getCollection().doc(getDocId(shopId, locale)));
+    const docs = await getFirestore().getAll(...docRefs);
+
+    return uniqueLocales.reduce((acc, locale, index) => {
+      const doc = docs[index];
+      acc[locale] = doc?.exists ? prepareDoc({ doc }) : null;
+      return acc;
+    }, {});
+  } catch (e) {
+    console.log(e);
+    return {};
+  }
+}
+
+/**
  * Delete sync status for a locale
  * @param {string} shopId
  * @param {string} locale
@@ -118,5 +149,3 @@ export async function getNextPendingLocale(shopId) {
     return null;
   }
 }
-
-

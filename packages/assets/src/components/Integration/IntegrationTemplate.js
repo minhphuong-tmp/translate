@@ -1,15 +1,17 @@
 import {
   Badge,
   Banner,
+  BlockStack,
   Button,
   Card,
   FormLayout,
   Icon,
+  InlineStack,
   Layout,
   Link,
   List,
   Page,
-  LegacyStack
+  Text
 } from '@shopify/polaris';
 import React from 'react';
 import PropTypes from 'prop-types';
@@ -21,22 +23,24 @@ export default function IntegrationTemplate({app, children}) {
       backAction={{url: '/integrations'}}
       fullWidth
       title={
-        <LegacyStack alignment="center" spacing="tight">
+        <InlineStack align="center" gap="200" blockAlign="center">
           {app.img && <img src={app.img} alt={app.title} width={45} />}
           {app.icon && <Icon source={app.icon} />}
-          <LegacyStack.Item>{app.title}</LegacyStack.Item>
-        </LegacyStack>
+          <Text as="span" variant="bodyMd" fontWeight="semibold">
+            {app.title}
+          </Text>
+        </InlineStack>
       }
     >
       <Layout>
         <Layout.Section>
           <FormLayout>
             {children}
-            <Banner status="info" title={`Cannot integrate with ${app.title}?`}>
+            <Banner tone="info" title={`Cannot integrate with ${app.title}?`}>
               {'Don’t hesitate. '}
               <Button
                 onClick={() => getRawSupport(`Hi, please help us integrate with ${app.title}`)}
-                variant="tertiary"
+                variant="plain"
               >
                 Contact us for more support
               </Button>
@@ -50,7 +54,10 @@ export default function IntegrationTemplate({app, children}) {
             </Button>
             {app.usefulLinks?.length > 0 ? (
               <Card>
-                <Card.Section title="Useful links">
+                <BlockStack gap="300">
+                  <Text as="h3" variant="headingSm">
+                    Useful links
+                  </Text>
                   <List>
                     {app.usefulLinks.map((link, key) => (
                       <Link removeUnderline external url={link.url} key={key}>
@@ -58,16 +65,19 @@ export default function IntegrationTemplate({app, children}) {
                       </Link>
                     ))}
                   </List>
-                </Card.Section>
+                </BlockStack>
               </Card>
             ) : null}
             {app.tags?.length > 0 ? (
               <Card>
-                <Card.Section title="Category">
+                <BlockStack gap="300">
+                  <Text as="h3" variant="headingSm">
+                    Category
+                  </Text>
                   {app.tags.map((tag, key) => (
                     <Badge key={key}>{tag}</Badge>
                   ))}
-                </Card.Section>
+                </BlockStack>
               </Card>
             ) : null}
           </FormLayout>

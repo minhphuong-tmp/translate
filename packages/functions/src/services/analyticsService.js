@@ -13,7 +13,6 @@ const bigquery = new BigQuery();
  * @returns {Promise<void>}
  */
 export async function saveTranslationAnalytics({ shopId, locale, resourceType, itemCount }) {
-
   const datasetId = process.env.BIGQUERY_DATASET
   const tableId = process.env.BIGQUERY_TABLE
 
@@ -48,4 +47,3 @@ export async function saveTranslationAnalytics({ shopId, locale, resourceType, i
     console.log(error, error.message)
   }
 }
-

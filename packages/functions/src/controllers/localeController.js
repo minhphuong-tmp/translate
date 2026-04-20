@@ -9,10 +9,8 @@ import {
   deleteShopLocale
 } from '@functions/services/localeService';
 import {
-  updateLocaleSyncStatusAndStats,
-  deleteLocaleSyncStatus
+  updateLocaleSyncStatusAndStats
 } from '@functions/repositories/localeSyncStatusRepository';
-import { deleteShopLocales } from '@functions/repositories/localesResourceRepository';
 
 /**
  * GET /api/locales
@@ -87,11 +85,15 @@ export async function deleteLocale(ctx) {
 
     const deletedLocale = await deleteShopLocale(shopify, locale);
 
-    // Cleanup Firestore in background (fire and forget or await depending on size, here we await for stability)
-    await Promise.all([
-      deleteShopLocales(shopData.id, locale),
-      deleteLocaleSyncStatus(shopData.id, locale)
-    ]);
+    enqueueTask({
+      data: {
+        type: 'CLEANUP_LOCALE_DATA',
+        shopId: shopData.id,
+        locale
+      }
+    }).catch(error => {
+      console.error(`[LocaleCleanup] Failed to enqueue cleanup for ${shopData.id}/${locale}:`, error.message);
+    });
 
     ctx.body = { success: true, data: { locale: deletedLocale } };
   } catch (e) {

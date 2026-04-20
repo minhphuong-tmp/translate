@@ -1,7 +1,6 @@
 import * as customTranslationRepository from '../repositories/customTranslationRepository';
 import { getCurrentShopData } from '@functions/helpers/auth';
-import { initShopify } from '@functions/services/shopifyService';
-import { syncCustomTranslations } from '@functions/services/customTranslationService';
+import { enqueueTask } from '@functions/services/cloudTaskService';
 
 import { translateItems } from '@functions/services/groqService';
 
@@ -65,8 +64,12 @@ export async function createCustomTranslation(ctx) {
     const result = await customTranslationRepository.createCustomTranslation(shop.id, translationData);
 
     if (result.success) {
-      const shopify = initShopify(shop);
-      await syncCustomTranslations(shopify, shop.id);
+      await enqueueTask({
+        data: {
+          type: 'SYNC_CUSTOM_DICTIONARY',
+          shopId: shop.id
+        }
+      });
     }
 
     ctx.status = 201;
@@ -85,10 +88,13 @@ export async function updateCustomTranslation(ctx) {
 
     const result = await customTranslationRepository.updateCustomTranslationById(id, shop.id, data);
 
-    // Auto-sync metafields
     if (result.success) {
-      const shopify = initShopify(shop);
-      await syncCustomTranslations(shopify, shop.id);
+      await enqueueTask({
+        data: {
+          type: 'SYNC_CUSTOM_DICTIONARY',
+          shopId: shop.id
+        }
+      });
     }
     ctx.status = 200;
     ctx.body = { success: true, data: result.data };
@@ -105,10 +111,13 @@ export async function deleteCustomTranslation(ctx) {
 
     const result = await customTranslationRepository.deleteCustomTranslationById(id, shop.id);
 
-    // Auto-sync metafields
     if (result.success) {
-      const shopify = initShopify(shop);
-      await syncCustomTranslations(shopify, shop.id);
+      await enqueueTask({
+        data: {
+          type: 'SYNC_CUSTOM_DICTIONARY',
+          shopId: shop.id
+        }
+      });
     }
 
     ctx.body = { success: true };

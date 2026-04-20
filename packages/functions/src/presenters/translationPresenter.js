@@ -54,6 +54,12 @@ function resolveTranslations(translations, locale) {
  */
 export function buildOverviewResult(storeBuckets, resourceBuckets) {
   const storeSubcategories = Object.values(storeBuckets);
+  const productNodes = resourceBuckets.PRODUCT || [];
+  const collectionNodes = resourceBuckets.COLLECTION || [];
+  const pageNodes = resourceBuckets.PAGE || [];
+  const blogNodes = resourceBuckets.BLOG || [];
+  const articleNodes = resourceBuckets.ARTICLE || [];
+
   return {
     store: {
       type: 'STORE',
@@ -65,27 +71,33 @@ export function buildOverviewResult(storeBuckets, resourceBuckets) {
     products: {
       type: 'PRODUCT',
       label: 'Products',
-      nodes: resourceBuckets.PRODUCT
+      totalCount: productNodes.length,
+      nodes: productNodes,
+      pageInfo: { hasNextPage: false, endCursor: null }
     },
     collections: {
       type: 'COLLECTION',
       label: 'Collections',
-      nodes: resourceBuckets.COLLECTION
+      totalCount: collectionNodes.length,
+      nodes: collectionNodes
     },
     pages: {
       type: 'PAGE',
       label: 'Pages',
-      nodes: resourceBuckets.PAGE
+      totalCount: pageNodes.length,
+      nodes: pageNodes
     },
     blogs: {
       type: 'BLOG',
       label: 'Blog titles',
-      nodes: resourceBuckets.BLOG
+      totalCount: blogNodes.length,
+      nodes: blogNodes
     },
     articles: {
       type: 'ARTICLE',
       label: 'Blog posts',
-      nodes: resourceBuckets.ARTICLE
+      totalCount: articleNodes.length,
+      nodes: articleNodes
     }
   };
 }
@@ -111,13 +123,14 @@ export function summariseLocale(localeInfo, data) {
   const statsList = statsConfig.map(({ key, type }) => {
     const nodes = data[key]?.nodes || [];
     const stats = countTranslationStats(nodes);
+    const resourceCount = data[key]?.totalCount ?? nodes.length;
     overallTotal += stats.total;
     overallTranslated += stats.translated;
     return {
       type,
       total: stats.total,
       translated: stats.translated,
-      resourceCount: nodes.length
+      resourceCount
     };
   });
 

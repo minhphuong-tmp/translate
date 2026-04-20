@@ -1,6 +1,5 @@
 import sgMail from '@sendgrid/mail';
 
-// Initialise SendGrid with the API Key from environment variables
 if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
@@ -19,12 +18,10 @@ export async function sendTranslationCompleteEmail({ toEmail, shopDomain, locale
   const senderEmail = process.env.SENDER_EMAIL;
 
   if (!process.env.SENDGRID_API_KEY) {
-    console.warn('[SendGrid] SENDGRID_API_KEY is not configured. Skipping email.');
     return;
   }
 
   if (!senderEmail || senderEmail.includes('your-verified-email')) {
-    console.warn('[SendGrid] SENDER_EMAIL is not properly configured. Email will not be sent.');
     return;
   }
 
@@ -47,8 +44,7 @@ export async function sendTranslationCompleteEmail({ toEmail, shopDomain, locale
 
   try {
     await sgMail.send(msg);
-    console.log(`[SendGrid] Task completion email sent to ${toEmail}`);
   } catch (error) {
-    console.error('[SendGrid] Error sending email:', error.response?.body || error.message);
+    void error;
   }
 }

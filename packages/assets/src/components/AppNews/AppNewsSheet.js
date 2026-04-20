@@ -2,13 +2,15 @@ import React, {useRef} from 'react';
 import PropTypes from 'prop-types';
 import {
   Badge,
+  BlockStack,
+  Box,
   Button,
   Card,
   EmptyState,
+  InlineStack,
   SkeletonBodyText,
   SkeletonDisplayText,
   Spinner,
-  LegacyStack,
   TextContainer,
   TextField,
   Text
@@ -75,10 +77,10 @@ export default function AppNewsSheet({closeSheet}) {
   return (
     <>
       <SheetHeader handleClose={closeSheet} loading={loading}>
-        <LegacyStack alignment="center">
-          <LegacyStack.Item fill>
+        <InlineStack align="center" blockAlign="center">
+          <Box width="100%">
             {actions.openSearch ? (
-              <div onKeyDown={event => event.keyCode === 13 && onSearch()}>
+              <Box as="div" onKeyDown={event => event.key === 'Enter' && onSearch()}>
                 <TextField
                   label=""
                   autoFocus
@@ -87,34 +89,34 @@ export default function AppNewsSheet({closeSheet}) {
                   onChange={val => handleActionsChange('searchValue', val)}
                   suffix={
                     loading && (
-                      <div style={{marginTop: '5px'}}>
+                      <Box paddingBlockStart="100">
                         <Spinner size="small" />
-                      </div>
+                      </Box>
                     )
                   }
                   autoComplete="off"
                 />
-              </div>
+              </Box>
             ) : (
               <Text variant="headingLg" as="p">
                 {"What's new on Avada"}
               </Text>
             )}
-          </LegacyStack.Item>
-        </LegacyStack>
+          </Box>
+        </InlineStack>
         {!actions.openSearch && loading && (
-          <div style={{marginTop: '5px'}}>
+          <Box paddingBlockStart="100">
             <Spinner size="small" />
-          </div>
+          </Box>
         )}
-        <div style={{marginRight: '1rem'}} />
+        <Box paddingInlineEnd="400" />
         <Button
           icon={SearchIcon}
           disabled={loading}
           onClick={() => toggleSearch()}
           variant="plain"
         />
-        <div style={{marginRight: '1rem'}} />
+        <Box paddingInlineEnd="400" />
       </SheetHeader>
       <SheetBody
         footer={false}
@@ -123,37 +125,39 @@ export default function AppNewsSheet({closeSheet}) {
         classNames={['Avada-Sheet__AppNews']}
         onScrolledToBottom={() => loadMoreOnScroll()}
       >
-        <LegacyStack vertical>
+        <BlockStack gap="400">
           {!fetched && <AppNewsSkeleton loop={2} />}
           {data.map((item, index) => (
-            <Card sectioned key={index}>
-              <LegacyStack alignment="center" spacing="tight">
-                <Badge status="success">{category(item).title}</Badge>
-                <Text variant="bodyMd" as="span" color="subdued">
-                  {formatDateOnly(item.updated_at)}
-                </Text>
-              </LegacyStack>
-              <div style={{marginBottom: '1rem'}} />
-              <Button
-                url={prepareUrl(item)}
-                removeUnderline
-                external
-                textAlign="left"
-                variant="plain"
-              >
-                <Text variant="headingXl" as="p">
-                  <Text variant="bodyMd" as="span" fontWeight="semibold">
-                    {item.title}
+            <Card key={index}>
+              <Box padding="400">
+                <InlineStack align="center" gap="200">
+                  <Badge tone="success">{category(item).title}</Badge>
+                  <Text variant="bodyMd" as="span" tone="subdued">
+                    {formatDateOnly(item.updated_at)}
                   </Text>
-                </Text>
-              </Button>
-              <ReactMarkdown
-                className="prose"
-                rehypePlugins={[rehypeRaw]}
-                remarkPlugins={[remarkGfm]}
-              >
-                {item.content}
-              </ReactMarkdown>
+                </InlineStack>
+                <Box paddingBlockEnd="400" />
+                <Button
+                  url={prepareUrl(item)}
+                  removeUnderline
+                  external
+                  textAlign="left"
+                  variant="plain"
+                >
+                  <Text variant="headingXl" as="p">
+                    <Text variant="bodyMd" as="span" fontWeight="semibold">
+                      {item.title}
+                    </Text>
+                  </Text>
+                </Button>
+                <ReactMarkdown
+                  className="prose"
+                  rehypePlugins={[rehypeRaw]}
+                  remarkPlugins={[remarkGfm]}
+                >
+                  {item.content}
+                </ReactMarkdown>
+              </Box>
             </Card>
           ))}
           {fetched && pageInfo.hasNext && <AppNewsSkeleton />}
@@ -162,7 +166,7 @@ export default function AppNewsSheet({closeSheet}) {
               Try changing the filters or search term
             </EmptyState>
           )}
-        </LegacyStack>
+        </BlockStack>
       </SheetBody>
     </>
   );
@@ -174,11 +178,13 @@ AppNewsSheet.propTypes = {
 
 const AppNewsSkeleton = ({loop = 1}) => {
   return Array.from(Array(loop)).map((value, key) => (
-    <Card sectioned key={key}>
-      <TextContainer>
-        <SkeletonDisplayText size="small" />
-        <SkeletonBodyText lines={6} />
-      </TextContainer>
+    <Card key={key}>
+      <Box padding="400">
+        <TextContainer>
+          <SkeletonDisplayText size="small" />
+          <SkeletonBodyText lines={6} />
+        </TextContainer>
+      </Box>
     </Card>
   ));
 };

@@ -2,10 +2,16 @@ import { translateItems } from '@functions/services/groqService';
 import { getCurrentShopData } from '@functions/helpers/auth';
 import { initShopify } from '@functions/services/shopifyService';
 import { safeSerializeError } from '@functions/helpers/errorHelpers';
-import { fetchTranslationOverview, getResourceDetail, getStoreBucketDetail, updateTranslations } from '@functions/services/translationService';
+import {
+  fetchTranslationOverview,
+  getResourceDetail,
+  getStoreBucketDetail,
+  updateTranslations,
+  paginateOverviewProducts
+} from '@functions/services/translationService';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import * as translationDetailStatusRepository from '@functions/repositories/translationDetailStatusRepository';
-import { enqueueBulkMutation } from '@functions/services/bulkOperationService';
+import { prepareMutationContext } from '@functions/services/bulkOperationService';
 
 /**
  * Get translation status by statusId (for polling when Firestore realtime unavailable)
@@ -83,7 +89,10 @@ export async function getTranslationOverview(ctx) {
     const shopData = getCurrentShopData(ctx);
     const shopify = initShopify(shopData);
     const requestedLocale = ctx.query?.locale || null;
-    const data = await fetchTranslationOverview(shopify, shopData?.id, requestedLocale);
+    const productsLimit = Number(ctx.query?.productsLimit || 0);
+    const productsCursor = ctx.query?.productsCursor || null;
+    const overviewData = await fetchTranslationOverview(shopify, shopData?.id, requestedLocale);
+    const data = paginateOverviewProducts(overviewData, productsLimit, productsCursor);
     data.shopDomain = shopData?.shopifyDomain;
     ctx.body = { success: true, data };
   } catch (e) {
@@ -132,7 +141,7 @@ export async function saveTranslations(ctx) {
 
     if (translations && translations.length > 1) {
       // Use Bulk Mutation Queue for multiple translations to bypass API limits
-      await enqueueBulkMutation(shopify, {
+      await prepareMutationContext(shopify, {
         shopId: shopData.id,
         locale,
         shopifyDomain: shopData.shopifyDomain,

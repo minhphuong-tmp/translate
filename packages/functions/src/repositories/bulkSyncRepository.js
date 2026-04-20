@@ -4,6 +4,7 @@ import { prepareDoc } from './helper';
 const COLLECTION_NAME = 'bulkSyncJobs';
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const PROCESSING_LOCK_TTL_MS = 15 * 60 * 1000;
+const MAX_BATCH_DELETE_SIZE = 450;
 
 function getCollection() {
   return admin.firestore().collection(COLLECTION_NAME);
@@ -23,6 +24,26 @@ function toDate(value) {
   if (value instanceof Date) return value;
   if (typeof value.toDate === 'function') return value.toDate();
   return null;
+}
+
+/**
+ * Deletes docs in chunks to stay below Firestore batch limits.
+ * @param {Array<import('firebase-admin/firestore').QueryDocumentSnapshot>} docs
+ * @returns {Promise<number>}
+ */
+async function deleteDocsInChunks(docs = []) {
+  if (!Array.isArray(docs) || docs.length === 0) return 0;
+
+  let deletedCount = 0;
+  for (let i = 0; i < docs.length; i += MAX_BATCH_DELETE_SIZE) {
+    const chunk = docs.slice(i, i + MAX_BATCH_DELETE_SIZE);
+    const batch = admin.firestore().batch();
+    chunk.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+    deletedCount += chunk.length;
+  }
+
+  return deletedCount;
 }
 
 /**
@@ -125,7 +146,7 @@ export async function claimBulkSyncContext(bulkOperationId) {
  * @param {object} [extra]
  * @returns {Promise<void>}
  */
-export async function releaseBulkSyncContextClaim(bulkOperationId, extra = {}) {
+export async function resetSyncTask(bulkOperationId, extra = {}) {
   await getDocRef(bulkOperationId).set(
     {
       status: 'running',
@@ -163,11 +184,8 @@ export async function cleanupStaleBulkOperations(shopId) {
 
   if (docsMap.size === 0) return 0;
 
-  const batch = admin.firestore().batch();
-  docsMap.forEach(doc => batch.delete(doc.ref));
-  await batch.commit();
-
-  return docsMap.size;
+  const docs = Array.from(docsMap.values());
+  return deleteDocsInChunks(docs);
 }
 
 /**
@@ -183,11 +201,7 @@ export async function cleanupAllBulkOperations(shopId) {
 
   if (snapshot.empty) return 0;
 
-  const batch = admin.firestore().batch();
-  snapshot.docs.forEach(doc => batch.delete(doc.ref));
-  await batch.commit();
-
-  return snapshot.size;
+  return deleteDocsInChunks(snapshot.docs);
 }
 
 /**
@@ -199,7 +213,8 @@ export async function countRunningBulkOperations(shopId) {
   const snapshot = await getCollection()
     .where('shopId', '==', shopId)
     .where('status', '==', 'running')
+    .count()
     .get();
 
-  return snapshot.size;
+  return snapshot.data().count || 0;
 }

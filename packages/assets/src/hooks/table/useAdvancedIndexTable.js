@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Box,
   EmptySearchResult,
@@ -105,7 +105,9 @@ export default function useAdvancedIndexTable({
     [limitField]: defaultLimit
   });
 
-  const handleTableHeadingWhenScroll = amount => {
+  const rafRef = useRef(null);
+
+  const handleTableHeadingWhenScroll = useCallback(amount => {
     for (let i = 1; i <= amount; i++) {
       const cell = document.querySelector(`.Polaris-IndexTable__TableCell:nth-child(${i})`);
       const heading = document.querySelector(`.Polaris-IndexTable__TableHeading:nth-child(${i})`);
@@ -115,14 +117,29 @@ export default function useAdvancedIndexTable({
         heading.style.minWidth = `${cellWidth}px`;
       }
     }
-  };
+  }, []);
 
   useEffect(() => {
-    window.addEventListener('scroll', () => handleTableHeadingWhenScroll(amount));
-    return () => {
-      window.removeEventListener('scroll', () => handleTableHeadingWhenScroll(amount));
+    const onScroll = () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+
+      rafRef.current = requestAnimationFrame(() => {
+        handleTableHeadingWhenScroll(amount);
+      });
     };
-  }, []);
+
+    handleTableHeadingWhenScroll(amount);
+    window.addEventListener('scroll', onScroll, {passive: true});
+
+    return () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [amount, handleTableHeadingWhenScroll]);
 
   const isCheckAll = useMemo(() => {
     if (!data || !data.length || !selectable) return false;
@@ -253,7 +270,7 @@ export default function useAdvancedIndexTable({
   const {mode, setMode} = useSetIndexFiltersMode(IndexFiltersMode.Filtering);
 
   const searchBar = (
-    <div onKeyDown={event => event.key === 'Enter' && handleFetchApi()}>
+    <Box as="div" onKeyDown={event => event.key === 'Enter' && handleFetchApi()}>
       <IndexFilters
         loading={loading}
         queryValue={queries.search}
@@ -267,12 +284,12 @@ export default function useAdvancedIndexTable({
         autoFocusSearchField={false}
         onClearAll={() => {}}
       />
-    </div>
+    </Box>
   );
 
   const pagination = (
     <InlineStack blockAlign="center" align="center">
-      <div style={{flex: '1 1 150px'}} />
+      <Box width="150px" />
       <Pagination
         hasPrevious={hasPre && !loading}
         onPrevious={() => handleFetchApi({paginate: 'prev'})}
@@ -282,7 +299,7 @@ export default function useAdvancedIndexTable({
         previousTooltip="Previous"
         nextTooltip="Next"
       />
-      <div style={{flex: 1}} />
+      <Box width="100%" />
       <InlineStack gap="200">
         <Text as="span">Items per page</Text>
         <Select

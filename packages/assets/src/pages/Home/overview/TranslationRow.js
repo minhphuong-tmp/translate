@@ -2,42 +2,26 @@ import { IndexTable, InlineStack, Text, Badge, BlockStack, Tooltip, Button, Spin
 import { UploadIcon, DeleteIcon } from '@shopify/polaris-icons';
 import { getLocaleCountryCode } from '@assets/const/locales';
 import { getLocaleDisplayName } from '@assets/const/locales';
-import { buildFlagImg } from '@assets/helpers/utils/buildFlagImg';
-import { useEffect, useState, useCallback, memo } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '@assets/config/firebase';
-import { useStore } from '@assets/reducers/storeReducer';
+import { useMemo, memo } from 'react';
+import LocaleFlag from '../components/LocaleFlag';
 
-function toNonNegativeNumber(value, fallback = 0) {
-  if (value === null || value === undefined || value === '') return fallback;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.max(0, parsed);
-}
+function buildDisplayStats(localeObj, stats) {
+  const baseTotalAssets = Number(localeObj.totalAssets ?? 0);
+  const baseTotalTranslated = Math.min(Number(localeObj.totalTranslated ?? 0), baseTotalAssets);
 
-function buildDisplayStats(localeObj, liveStats) {
-  const baseTotalAssets = toNonNegativeNumber(localeObj.totalAssets);
-  const baseTotalTranslated = Math.min(toNonNegativeNumber(localeObj.totalTranslated), baseTotalAssets);
-  const fallbackStats = {
-    percent: baseTotalAssets > 0 ? Math.round((baseTotalTranslated / baseTotalAssets) * 100) : 0,
-    totalTranslated: baseTotalTranslated,
-    totalAssets: baseTotalAssets
-  };
+  if (!stats) {
+    return {
+      percent: baseTotalAssets > 0 ? Math.round((baseTotalTranslated / baseTotalAssets) * 100) : 0,
+      totalTranslated: baseTotalTranslated,
+      totalAssets: baseTotalAssets
+    };
+  }
 
-  if (!liveStats) return fallbackStats;
+  const statsTotalAssets = Number(stats.totalAssets ?? baseTotalAssets);
+  const normalizedTotalAssets = Math.max(baseTotalAssets, statsTotalAssets);
 
-  const hasLiveTotalAssets = liveStats.totalAssets !== null && liveStats.totalAssets !== undefined;
-  const hasLiveTotalTranslated = liveStats.totalTranslated !== null && liveStats.totalTranslated !== undefined;
-
-  const liveTotalAssets = hasLiveTotalAssets
-    ? toNonNegativeNumber(liveStats.totalAssets, baseTotalAssets)
-    : baseTotalAssets;
-  const normalizedTotalAssets = Math.max(baseTotalAssets, liveTotalAssets);
-
-  const liveTotalTranslated = hasLiveTotalTranslated
-    ? toNonNegativeNumber(liveStats.totalTranslated, baseTotalTranslated)
-    : baseTotalTranslated;
-  const normalizedTotalTranslated = Math.min(liveTotalTranslated, normalizedTotalAssets);
+  const statsTotalTranslated = Number(stats.totalTranslated ?? baseTotalTranslated);
+  const normalizedTotalTranslated = Math.min(statsTotalTranslated, normalizedTotalAssets);
 
   return {
     percent: normalizedTotalAssets > 0
@@ -50,65 +34,14 @@ function buildDisplayStats(localeObj, liveStats) {
 
 function TranslationRow({ localeObj, index, onTogglePublish, onRemove, isUpdating, isDeleting }) {
   const { locale, name, published, primary, isStatsLoading } = localeObj;
-  const { state } = useStore();
-  const shopId = state.shop?.id;
-
-  const [status, setStatus] = useState(localeObj.status || null);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [isStatusLoadingFirestore, setIsStatusLoadingFirestore] = useState(true);
-  const [liveStats, setLiveStats] = useState({
-    percent: localeObj.percent || 0,
-    totalTranslated: localeObj.totalTranslated || 0,
-    totalAssets: localeObj.totalAssets || 0
-  });
 
   const countryCode = getLocaleCountryCode(locale);
   const displayName = getLocaleDisplayName(locale, name);
-  const resolvedStatus = status ?? localeObj.status ?? null;
+  const resolvedStatus = localeObj.status ?? null;
   const isSyncing = resolvedStatus === 'syncing' || resolvedStatus === 'pending';
   const hasError = resolvedStatus === 'error';
-
-  const initSyncStatusListener = useCallback((shopId, localeCode) => {
-    const docId = `${shopId}_${localeCode}`;
-    const docRef = doc(db, 'localeSyncStatuses', docId);
-
-    return onSnapshot(docRef, docSnap => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setStatus(data.status);
-        setErrorMessage(data.errorMessage || null);
-        
-        // Read stats from flat fields
-        setLiveStats({
-          percent: data.percent ?? 0,
-          totalTranslated: data.totalTranslated ?? null,
-          totalAssets: data.totalAssets ?? null
-        });
-      } else {
-        setStatus(null);
-        setErrorMessage(null);
-        setLiveStats(null);
-      }
-      setIsStatusLoadingFirestore(false);
-    },
-      error => {
-        console.log('Error listening to sync status:', error);
-        setIsStatusLoadingFirestore(false);
-      }
-    );
-  }, []);
-
-  useEffect(() => {
-    if (!shopId || !locale) {
-      setIsStatusLoadingFirestore(false);
-      return;
-    }
-
-    return initSyncStatusListener(shopId, locale);
-  }, [shopId, locale, initSyncStatusListener]);
-
-
-  const displayStats = buildDisplayStats(localeObj, liveStats);
+  const displayStats = useMemo(() => buildDisplayStats(localeObj, localeObj), [localeObj]);
+  const errorMessage = localeObj.errorMessage || null;
   const displayPercent = displayStats.percent;
   const displayTotalTranslated = displayStats.totalTranslated;
   const displayTotalAssets = displayStats.totalAssets;
@@ -118,14 +51,11 @@ function TranslationRow({ localeObj, index, onTogglePublish, onRemove, isUpdatin
       {/* First column: Language & Thumbnail */}
       <IndexTable.Cell>
         <InlineStack gap="300" blockAlign="center">
-          {buildFlagImg({
-            countryCode,
-            altText: name,
-            width: '32px',
-            height: '24px',
-            cdnWidth: 'w80',
-            borderRadius: '4px'
-          })}
+          <LocaleFlag
+            countryCode={countryCode}
+            altText={name}
+            variant="table"
+          />
           <Text variant="bodyMd" fontWeight="bold" as="span">
             {displayName}
           </Text>
@@ -143,7 +73,7 @@ function TranslationRow({ localeObj, index, onTogglePublish, onRemove, isUpdatin
 
       {/* Third column: Translation progress */}
       <IndexTable.Cell>
-        {isSyncing || isStatusLoadingFirestore ? (
+        {isSyncing ? (
           <InlineStack gap="200" align="start" blockAlign="center">
             <Spinner size="small" />
             <Text variant="bodySm" tone="subdued" as="span">

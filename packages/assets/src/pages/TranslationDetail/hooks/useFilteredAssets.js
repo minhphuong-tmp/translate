@@ -16,6 +16,8 @@ export default function useFilteredAssets(
   editedAssets,
   currentPage
 ) {
+  const searchQueryLower = searchQuery ? searchQuery.toLowerCase() : '';
+
   const filteredAssets = useMemo(() => {
     return validatedAssets.filter(asset => {
       if (selectedSection && asset.context !== selectedSection) return false;
@@ -23,9 +25,9 @@ export default function useFilteredAssets(
       const currentTranslation = editedAssets[asset.id] !== undefined ? editedAssets[asset.id] : asset.translation;
 
       // search filter
-      if (searchQuery) {
-        const matchOriginal = asset.original && asset.original.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchTranslation = currentTranslation && currentTranslation.toLowerCase().includes(searchQuery.toLowerCase());
+      if (searchQueryLower) {
+        const matchOriginal = asset.original && asset.original.toLowerCase().includes(searchQueryLower);
+        const matchTranslation = currentTranslation && currentTranslation.toLowerCase().includes(searchQueryLower);
         if (!matchOriginal && !matchTranslation) return false;
       }
 
@@ -35,7 +37,7 @@ export default function useFilteredAssets(
 
       return true;
     });
-  }, [validatedAssets, selectedSection, searchQuery, selectedTabIndex, editedAssets]);
+  }, [validatedAssets, selectedSection, searchQueryLower, selectedTabIndex, editedAssets]);
 
   const totalPages = Math.ceil(filteredAssets.length / PAGE_SIZE);
   
