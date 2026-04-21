@@ -11,7 +11,7 @@ import {
 } from '@functions/services/translationService';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import * as translationDetailStatusRepository from '@functions/repositories/translationDetailStatusRepository';
-import { prepareMutationContext } from '@functions/services/bulkOperationService';
+import { prepareMutationContext } from '@functions/services/bulkOperationTranslateService';
 
 /**
  * Get translation status by statusId (for polling when Firestore realtime unavailable)

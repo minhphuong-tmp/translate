@@ -3,7 +3,7 @@
  * @returns {Promise<void>}
  */
 import { syncAllLanguagesShopifyToFirestore } from '@functions/services/translationService';
-import { handleBulkOperationsFinish, triggerBulkTranslationQuery } from '@functions/services/bulkOperationService';
+import { handleBulkOperationsFinish, triggerBulkTranslationQuery } from '@functions/services/bulkOperationTranslateService';
 import { getShopById } from '@functions/repositories/shopRepository';
 import { claimWebhookDelivery } from '@functions/repositories/webhookDeliveryRepository';
 import { deleteShopLocales } from '@functions/repositories/localesResourceRepository';

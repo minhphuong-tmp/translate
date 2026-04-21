@@ -1,10 +1,10 @@
-import fetch from 'node-fetch';
 import {
   BULK_QUERY_MUTATION,
   BULK_MUTATION_RUN,
   STAGED_UPLOADS_CREATE,
   BULK_RESOURCE_TEMPLATE
 } from './constants';
+import fetch from 'node-fetch';
 
 function buildBulkQuery(locale, resourceType) {
   const raw = BULK_RESOURCE_TEMPLATE
@@ -69,6 +69,18 @@ function buildTranslationsJsonl(locale, translations) {
   return `${lines.join('\n')}\n`;
 }
 
+async function runBulkMutation(shopify, stagedUploadPath) {
+  const mutationString = `mutation translationsRegister($resourceId: ID!, $translations: [TranslationInput!]!) { translationsRegister(resourceId: $resourceId, translations: $translations) { userErrors { field message } } }`;
+
+  const result = await shopify.graphql(BULK_MUTATION_RUN, { mutation: mutationString, stagedUploadPath });
+  const errors = result?.bulkOperationRunMutation?.userErrors;
+  if (errors?.length) {
+    throw new Error(`[BulkOp] Run Mutation Error: ${JSON.stringify(errors)}`);
+  }
+
+  return result.bulkOperationRunMutation.bulkOperation.id;
+}
+
 async function requestStagedUploadUrl(shopify) {
   const input = [{
     resource: 'BULK_MUTATION_VARIABLES',
@@ -107,16 +119,4 @@ async function uploadJsonlToStaged(stagedTarget, jsonlContent) {
   if (!response.ok) {
     throw new Error(`[BulkOp] Failed to upload JSONL: ${response.status}`);
   }
-}
-
-async function runBulkMutation(shopify, stagedUploadPath) {
-  const mutationString = `mutation translationsRegister($resourceId: ID!, $translations: [TranslationInput!]!) { translationsRegister(resourceId: $resourceId, translations: $translations) { userErrors { field message } } }`;
-
-  const result = await shopify.graphql(BULK_MUTATION_RUN, { mutation: mutationString, stagedUploadPath });
-  const errors = result?.bulkOperationRunMutation?.userErrors;
-  if (errors?.length) {
-    throw new Error(`[BulkOp] Run Mutation Error: ${JSON.stringify(errors)}`);
-  }
-
-  return result.bulkOperationRunMutation.bulkOperation.id;
 }

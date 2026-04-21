@@ -6,15 +6,14 @@ import { RESOURCE_TYPE_MAP } from '@functions/const/translationConstants';
 import { chunkArray } from '@functions/helpers/translationHelpers';
 import { mapResourceNode, categorizeShopifyStore, buildOverviewResult, summariseLocale, formatRawResources } from '@functions/presenters/translationPresenter';
 import {
-  updateLocaleSyncStatusAndStats,
   getLocaleSyncStatus,
   getLocaleSyncStatusesByLocales
 } from '@functions/repositories/localeSyncStatusRepository';
 import { fetchProductImageMap } from '@functions/helpers/imageHelpers';
-import { prepareSyncContext, refillBulkOperationsPool, MAX_CONCURRENT_BULK_OPERATIONS } from '@functions/services/bulkOperationService';
-import { cleanupStaleBulkOperations, cleanupAllBulkOperations } from '@functions/repositories/bulkSyncRepository';
-import { cleanupStaleLocaleJobs, cleanupAllLocaleJobs } from '@functions/repositories/bulkLocaleJobRepository';
-import appConfig from '@functions/config/app';
+import {
+  bootstrapLocaleBulkSync,
+  MAX_CONCURRENT_BULK_OPERATIONS
+} from '@functions/services/bulkOperationTranslateService';
 
 const LOCALES_QUERY = loadGraphQL('/shopLocale.graphql', 'ShopLocales');
 const COUNT_QUERY = loadGraphQL('/resources.graphql', 'TranslatableResourcesCount');
@@ -576,30 +575,12 @@ export async function syncAllLanguagesShopifyToFirestore(shopId) {
       return;
     }
 
-    if (appConfig.shopifyResetQueueBeforeSync) {
-      const [clearedBulkCount, clearedLocaleJobsCount] = await Promise.all([
-        cleanupAllBulkOperations(shopId),
-        cleanupAllLocaleJobs(shopId)
-      ]);
+    const { localesToSync, queuedCount, localeLimit } = await bootstrapLocaleBulkSync(shopify, {
+      shopId,
+      shopifyDomain: shopData.shopifyDomain || shopData.id,
+      targetLocales
+    });
 
-      if (clearedBulkCount > 0 || clearedLocaleJobsCount > 0) {
-        console.log(
-          `[Sync] Reset queue before sync. Cleared ${clearedBulkCount} bulk job(s), ${clearedLocaleJobsCount} locale job(s) for shop: ${shopId}`
-        );
-      }
-    } else {
-      const cleanedCount = await cleanupStaleBulkOperations(shopId);
-      if (cleanedCount > 0) {
-        console.log(`[Sync] Cleared ${cleanedCount} stale bulk operation job(s) for shop: ${shopId}`);
-      }
-      const cleanedLocaleJobsCount = await cleanupStaleLocaleJobs(shopId);
-      if (cleanedLocaleJobsCount > 0) {
-        console.log(`[Sync] Cleared ${cleanedLocaleJobsCount} stale locale job(s) for shop: ${shopId}`);
-      }
-    }
-
-    const localeLimit = appConfig.shopifySyncLocalesLimit;
-    const localesToSync = localeLimit > 0 ? targetLocales.slice(0, localeLimit) : targetLocales;
     if (localesToSync.length === 0) {
       console.log('[Sync] Locale limit is 0. Skipping sync.');
       return;
@@ -609,39 +590,9 @@ export async function syncAllLanguagesShopifyToFirestore(shopId) {
       `[Sync] Selected ${localesToSync.length}/${targetLocales.length} target locale(s). Limit: ${localeLimit || 'all'}.`
     );
 
-    await Promise.all(
-      localesToSync.map(localeInfo =>
-        updateLocaleSyncStatusAndStats(shopId, localeInfo.locale, 'pending', {
-          name: localeInfo.name || localeInfo.locale,
-          totalAssets: 0,
-          totalTranslated: 0,
-          percent: 0,
-          errorMessage: null,
-          categoryStats: {}
-        })
-      )
-    );
-
-    const localeJobs = await Promise.all(
-      localesToSync.map(localeInfo =>
-        prepareSyncContext(shopify, {
-          shopId,
-          shopifyDomain: shopData.shopifyDomain || shopData.id,
-          locale: localeInfo.locale,
-          localeName: localeInfo.name || localeInfo.locale
-        })
-      )
-    );
-
     console.log(
-      `[Sync] Queued ${localeJobs.length} locale jobs for ${shopId}. Starting pool with concurrency ${MAX_CONCURRENT_BULK_OPERATIONS}.`
+      `[Sync] Queued ${queuedCount} locale jobs for ${shopId}. Starting pool with concurrency ${MAX_CONCURRENT_BULK_OPERATIONS}.`
     );
-
-    if (appConfig.shopifyResetQueueBeforeSync) {
-      await refillBulkOperationsPool(shopify, shopId, localeJobs);
-    } else {
-      await refillBulkOperationsPool(shopify, shopId, null);
-    }
   } catch (e) {
     console.error('[Sync] General failure in syncAllLanguagesShopifyToFirestore:', e.message);
   }
