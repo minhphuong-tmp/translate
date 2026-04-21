@@ -1,7 +1,7 @@
 import { getCurrentShopData } from '@functions/helpers/auth';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import { initShopify } from '@functions/services/shopifyService';
-import { fetchShopifyLocales } from '@functions/services/translationService';
+import { fetchShopifyLocales } from '@functions/services/translation';
 import { registerWebhooks } from '@functions/services/webhookService';
 import appConfig from '@functions/config/app';
 

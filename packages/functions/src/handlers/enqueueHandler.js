@@ -2,8 +2,8 @@
  * @param request - Task request with data payload
  * @returns {Promise<void>}
  */
-import { syncAllLanguagesShopifyToFirestore } from '@functions/services/translationService';
-import { handleBulkOperationsFinish, triggerBulkTranslationQuery } from '@functions/services/bulkOperationTranslateService';
+import { syncAllLanguagesShopifyToFirestore } from '@functions/services/translation';
+import { handleBulkOperationsFinish, triggerBulkTranslationQuery } from '@functions/services/bulkOperationTranslate';
 import { getShopById } from '@functions/repositories/shopRepository';
 import { claimWebhookDelivery } from '@functions/repositories/webhookDeliveryRepository';
 import { deleteShopLocales } from '@functions/repositories/localesResourceRepository';

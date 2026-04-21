@@ -12,13 +12,12 @@ import { resolveBulkOperationResult } from '@functions/services/bulkOperationTra
 import { saveBulkData } from '@functions/services/bulkOperationTranslate/bulkDataService';
 import { handleTaskCompletion } from '@functions/services/bulkOperationTranslate/completionService';
 import { refillBulkOperationsPool } from '@functions/services/bulkOperationTranslate/poolOrchestrator';
-import { ALL_RESOURCE_TYPES, MAX_CONCURRENT_BULK_OPERATIONS } from '@functions/services/bulkOperationTranslate/constants';
+import { ALL_RESOURCE_TYPES } from '@functions/services/bulkOperationTranslate/constants';
 import { updateLocaleSyncStatusAndStats } from '@functions/repositories/localeSyncStatusRepository';
 import { cleanupStaleBulkOperations, cleanupAllBulkOperations } from '@functions/repositories/bulkSyncRepository';
 import { cleanupStaleLocaleJobs, cleanupAllLocaleJobs } from '@functions/repositories/bulkLocaleJobRepository';
 import appConfig from '@functions/config/app';
 
-export { MAX_CONCURRENT_BULK_OPERATIONS };
 /**
  * @param {Object} shopify
  * @param {Object} syncContext
@@ -196,5 +195,4 @@ export async function handleBulkOperationsFinish(
     await resetSyncTask(bulkOperationId, { lastError: error.message });
     throw error;
   }
-
 }

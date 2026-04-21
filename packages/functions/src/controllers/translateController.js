@@ -8,10 +8,10 @@ import {
   getStoreBucketDetail,
   updateTranslations,
   paginateOverviewProducts
-} from '@functions/services/translationService';
+} from '@functions/services/translation';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import * as translationDetailStatusRepository from '@functions/repositories/translationDetailStatusRepository';
-import { prepareMutationContext } from '@functions/services/bulkOperationTranslateService';
+import { prepareMutationContext } from '@functions/services/bulkOperationTranslate';
 
 /**
  * Get translation status by statusId (for polling when Firestore realtime unavailable)
