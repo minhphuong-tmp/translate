@@ -9,7 +9,7 @@ import { claimWebhookDelivery } from '@functions/repositories/webhookDeliveryRep
 import { deleteShopLocales } from '@functions/repositories/localesResourceRepository';
 import { deleteLocaleSyncStatus } from '@functions/repositories/localeSyncStatusRepository';
 import { initShopify } from '@functions/services/shopifyService';
-import { handleTranslationJob } from '@functions/services/autoTranslateService';
+import { handleTranslationJob } from '@functions/services/backgroundTranslationService';
 import { syncCustomTranslations } from '@functions/services/customTranslationService';
 
 export default async function enqueueHandler(request) {

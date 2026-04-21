@@ -3,11 +3,10 @@ import { getCurrentShopData } from '@functions/helpers/auth';
 import { initShopify } from '@functions/services/shopifyService';
 import { safeSerializeError } from '@functions/helpers/errorHelpers';
 import {
-  fetchTranslationOverview,
+  fetchTranslationOverviewPaged,
   getResourceDetail,
   getStoreBucketDetail,
-  updateTranslations,
-  paginateOverviewProducts
+  updateTranslations
 } from '@functions/services/translation';
 import { enqueueTask } from '@functions/services/cloudTaskService';
 import * as translationDetailStatusRepository from '@functions/repositories/translationDetailStatusRepository';
@@ -91,8 +90,13 @@ export async function getTranslationOverview(ctx) {
     const requestedLocale = ctx.query?.locale || null;
     const productsLimit = Number(ctx.query?.productsLimit || 0);
     const productsCursor = ctx.query?.productsCursor || null;
-    const overviewData = await fetchTranslationOverview(shopify, shopData?.id, requestedLocale);
-    const data = paginateOverviewProducts(overviewData, productsLimit, productsCursor);
+    const data = await fetchTranslationOverviewPaged(
+      shopify,
+      shopData?.id,
+      requestedLocale,
+      productsLimit,
+      productsCursor
+    );
     data.shopDomain = shopData?.shopifyDomain;
     ctx.body = { success: true, data };
   } catch (e) {
@@ -140,18 +144,17 @@ export async function saveTranslations(ctx) {
     const { locale, translations } = ctx.req.body;
 
     if (translations && translations.length > 1) {
-      // Use Bulk Mutation Queue for multiple translations to bypass API limits
       await prepareMutationContext(shopify, {
         shopId: shopData.id,
         locale,
         shopifyDomain: shopData.shopifyDomain,
-        localeName: locale // Pass locale code as name fallback
+        localeName: locale
       }, translations);
 
-      ctx.body = { 
-        success: true, 
-        isBackground: true, 
-        message: 'Translations are queued for bulk saving. Operations > 1 item are processed in the background.' 
+      ctx.body = {
+        success: true,
+        isBackground: true,
+        message: 'Translations are queued for bulk saving. Operations > 1 item are processed in the background.'
       };
       return;
     }

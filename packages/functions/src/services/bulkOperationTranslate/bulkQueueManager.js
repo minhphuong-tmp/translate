@@ -9,7 +9,7 @@ import {
 } from '@functions/repositories/bulkLocaleJobRepository';
 import { isShopBusy, setShopFree } from '@functions/repositories/bulkRefillLockRepository';
 import { updateLocaleSyncStatusAndStats } from '@functions/repositories/localeSyncStatusRepository';
-import { startBulkOperation, startBulkMutation } from '@functions/services/bulkOperationTranslate/queryAndMutation';
+import { startBulkOperation, startBulkMutation } from '@functions/services/bulkOperationTranslate/bulkTriggerService';
 import { ALL_RESOURCE_TYPES, MAX_CONCURRENT_BULK_OPERATIONS } from '@functions/services/bulkOperationTranslate/constants';
 
 /**

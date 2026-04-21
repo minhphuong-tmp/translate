@@ -107,6 +107,94 @@ export async function getShopLocaleResourceOverview(shopId, targetLocale = null)
   }
 }
 
+/**
+ * Retrieves paginated PRODUCT metadata for a shop locale.
+ * This re-queries Firestore on each request (cursor pagination at repository level).
+ * @param {string} shopId
+ * @param {string} locale
+ * @param {number} limit
+ * @param {string|null} cursor
+ * @returns {Promise<{nodes: Array<Object>, totalCount: number, pageInfo: {hasNextPage: boolean, endCursor: string|null}}>} 
+ */
+export async function getShopLocaleProductOverviewPage(shopId, locale, limit = 0, cursor = null) {
+  try {
+    console.log(
+      `[OverviewPage] Query products page | shopId=${shopId} locale=${locale} limit=${Number(limit) || 0} cursor=${cursor || 'null'}`
+    );
+
+    const firestore = getFirestore();
+    const collection = getCollection(firestore);
+
+    const overviewSnap = await collection
+      .where('shopId', '==', shopId)
+      .where('locale', '==', locale)
+      .where('resourceType', '==', 'PRODUCT')
+      .select(
+        'shopId', 'resourceType', 'locale', 'resourceId',
+        'title', 'titleKey', 'titleDigest', 'translatedTitle', 'imageUrl',
+        'totalNodes', 'translatedNodes', 'categoryStats'
+      )
+      .get();
+
+    if (overviewSnap.empty) {
+      return {
+        nodes: [],
+        totalCount: 0,
+        pageInfo: { hasNextPage: false, endCursor: null }
+      };
+    }
+
+    const productNodes = overviewSnap.docs
+      .map(doc => doc.data())
+      .sort((a, b) => String(a.resourceId || '').localeCompare(String(b.resourceId || '')));
+
+    const requestedLimit = Number(limit) || 0;
+    if (requestedLimit <= 0) {
+      return {
+        nodes: productNodes,
+        totalCount: productNodes.length,
+        pageInfo: {
+          hasNextPage: false,
+          endCursor: productNodes.length > 0 ? productNodes[productNodes.length - 1].resourceId : null
+        }
+      };
+    }
+
+    let startIndex = 0;
+    if (cursor) {
+      const cursorIndex = productNodes.findIndex(node => node.resourceId === cursor);
+      if (cursorIndex >= 0) {
+        startIndex = cursorIndex + 1;
+      }
+    }
+
+    const pageNodes = productNodes.slice(startIndex, startIndex + requestedLimit);
+    const consumedCount = startIndex + pageNodes.length;
+    const hasNextPage = consumedCount < productNodes.length;
+    const endCursor = pageNodes.length > 0 ? pageNodes[pageNodes.length - 1].resourceId : null;
+
+    console.log(
+      `[OverviewPage] Result products page | total=${productNodes.length} returned=${pageNodes.length} hasNextPage=${hasNextPage} endCursor=${endCursor || 'null'}`
+    );
+
+    return {
+      nodes: pageNodes,
+      totalCount: productNodes.length,
+      pageInfo: {
+        hasNextPage,
+        endCursor
+      }
+    };
+  } catch (e) {
+    console.error(e);
+    return {
+      nodes: [],
+      totalCount: 0,
+      pageInfo: { hasNextPage: false, endCursor: null }
+    };
+  }
+}
+
 const groupByResource = (translations) =>
   translations.reduce((acc, trans) => {
     if (!trans?.resourceId) return acc;

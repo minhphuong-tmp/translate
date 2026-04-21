@@ -6,7 +6,7 @@ import * as translationDetailStatusRepository from '@functions/repositories/tran
 /**
  * Main coordinating function for background translation jobs.
  * Translates items using AI and prepares results for user review.
- * 
+ *
  * @param {Object} params
  * @param {string} params.shopId
  * @param {string} params.locale
@@ -81,10 +81,10 @@ async function updateStatusCompleted(statusId, resultsMap, processedCount) {
 }
 
 /**
- * 
+ *
  * @private
- * @param {Array} translationResults 
- * @param {Array} items 
+ * @param {Array} translationResults
+ * @param {Array} items
  * @returns {Object}
  */
 function mapTranslationResults(translationResults, items) {
@@ -111,4 +111,3 @@ function mapTranslationResults(translationResults, items) {
 
   return { translationsToSave, resultsMap };
 }
-

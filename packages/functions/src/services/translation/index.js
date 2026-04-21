@@ -1,46 +1,134 @@
 import { getShopById } from '@functions/repositories/shopRepository';
+import { getShopLocaleProductOverviewPage } from '@functions/repositories/localesResourceRepository';
 import { initShopify } from '@functions/services/shopifyService';
 import {
-  bootstrapLocaleBulkSync,
+  initBulkSync,
   MAX_CONCURRENT_BULK_OPERATIONS
 } from '@functions/services/bulkOperationTranslate';
 import {
-  fetchTranslationOverview,
-  paginateOverviewProducts
-} from '@functions/services/translation/overviewService';
+  fetchTranslationOverview as fetchTranslationOverviewData,
+  paginateOverviewProducts as paginateOverviewProductsData,
+  fetchShopifyLocales as fetchLocales,
+  resolveTargetLocale as pickTargetLocale
+} from '@functions/services/translation/fetchTranslationOverviewService';
 import {
-  getResourceDetail,
-  getStoreBucketDetail
-} from '@functions/services/translation/detailService';
+  updateTranslations as applyTranslations,
+  updateTranslationsToShopify as applyTranslationsToShopify,
+  deleteTranslationsFromShopify as removeTranslationsFromShopify
+} from '@functions/services/translation/updateTranslationService';
 import {
-  updateTranslations,
-  updateTranslationsToShopify,
-  deleteTranslationsFromShopify
-} from '@functions/services/translation/updateService';
-import {
-  fetchShopifyLocales,
-  resolveTargetLocale
-} from '@functions/services/translation/localeService';
-import {
-  fetchShopifyProducts,
-  fetchShopifyResource,
-  fetchShopifyStore
-} from '@functions/services/translation/fetchService';
+  fetchShopifyProducts as fetchProducts,
+  getResourceDetail as fetchResourceDetail,
+  getStoreBucketDetail as fetchStoreBucketDetail,
+  fetchShopifyResource as fetchResourceCollection,
+  fetchShopifyStore as fetchStoreResources
+} from '@functions/services/translation/fetchShopifyResourceService';
 
-export {
-  fetchTranslationOverview,
-  paginateOverviewProducts,
-  getResourceDetail,
-  getStoreBucketDetail,
-  updateTranslations,
-  updateTranslationsToShopify,
-  deleteTranslationsFromShopify,
-  fetchShopifyLocales,
-  resolveTargetLocale,
-  fetchShopifyProducts,
-  fetchShopifyResource,
-  fetchShopifyStore
-};
+/**
+ * Fetches overview and applies product pagination by querying Firestore per request.
+ * @param {object} shopify
+ * @param {string} shopId
+ * @param {string|null} preferredLocale
+ * @param {number} productsLimit
+ * @param {string|null} productsCursor
+ * @returns {Promise<object>}
+ */
+export async function fetchTranslationOverviewPaged(shopify, shopId, preferredLocale = null, productsLimit = 0, productsCursor = null) {
+  const overviewData = await fetchTranslationOverviewData(shopify, shopId, preferredLocale);
+  const targetLocale = overviewData?.targetLocale;
+  const requestedLimit = Number(productsLimit) || 0;
+
+  if (!targetLocale || requestedLimit <= 0) {
+    return overviewData;
+  }
+
+  const productPage = await getShopLocaleProductOverviewPage(
+    shopId,
+    targetLocale,
+    requestedLimit,
+    productsCursor
+  );
+
+  if (!overviewData?.activeLocaleData?.products) {
+    return overviewData;
+  }
+
+  const nextActiveLocaleData = {
+    ...overviewData.activeLocaleData,
+    products: {
+      ...overviewData.activeLocaleData.products,
+      totalCount: productPage.totalCount,
+      nodes: productPage.nodes,
+      pageInfo: productPage.pageInfo
+    }
+  };
+
+  const nextLocales = (overviewData.locales || []).map(localeSummary => {
+    if (localeSummary.locale !== targetLocale) {
+      return localeSummary;
+    }
+
+    return {
+      ...localeSummary,
+      products: {
+        ...(localeSummary.products || {}),
+        totalCount: productPage.totalCount,
+        nodes: productPage.nodes,
+        pageInfo: productPage.pageInfo
+      }
+    };
+  });
+
+  return {
+    ...overviewData,
+    activeLocaleData: nextActiveLocaleData,
+    locales: nextLocales
+  };
+}
+
+export function paginateOverviewProducts(overviewData, productsLimit = 0, productsCursor = null) {
+  return paginateOverviewProductsData(overviewData, productsLimit, productsCursor);
+}
+
+export async function getResourceDetail(shopId, locale, resourceId) {
+  return fetchResourceDetail(shopId, locale, resourceId);
+}
+
+export async function getStoreBucketDetail(shopId, locale, storeBucket) {
+  return fetchStoreBucketDetail(shopId, locale, storeBucket);
+}
+
+export async function updateTranslations(shopify, shopId, locale, translations) {
+  return applyTranslations(shopify, shopId, locale, translations);
+}
+
+export async function updateTranslationsToShopify(shopify, locale, translations) {
+  return applyTranslationsToShopify(shopify, locale, translations);
+}
+
+export async function deleteTranslationsFromShopify(shopify, locale, translations) {
+  return removeTranslationsFromShopify(shopify, locale, translations);
+}
+
+export async function fetchShopifyLocales(shopify) {
+  return fetchLocales(shopify);
+}
+
+export function resolveTargetLocale(targetLocales, preferredLocale) {
+  return pickTargetLocale(targetLocales, preferredLocale);
+}
+
+export async function fetchShopifyProducts(shopify, localeInfo, resourceType) {
+  return fetchProducts(shopify, localeInfo, resourceType);
+}
+
+export async function fetchShopifyResource(shopify, localeInfo, resourceType) {
+  return fetchResourceCollection(shopify, localeInfo, resourceType);
+}
+
+export async function fetchShopifyStore(shopify, localeInfo) {
+  return fetchStoreResources(shopify, localeInfo);
+}
 
 /**
  * @param {string} shopId
@@ -48,38 +136,23 @@ export {
  */
 export async function syncAllLanguagesShopifyToFirestore(shopId) {
   try {
-    console.log(`[Sync] Starting standard bulk sync for shop: ${shopId}`);
-
     const shopData = await getShopById(shopId);
     if (!shopData) {
-      console.error(`[Sync] Shop not found: ${shopId}`);
       return;
     }
 
     const shopify = initShopify(shopData);
-    const { targetLocales } = await fetchShopifyLocales(shopify);
+    const { targetLocales } = await fetchLocales(shopify);
     if (!targetLocales || targetLocales.length === 0) {
-      console.log('[Sync] No target locales found.');
       return;
     }
 
-    const { localesToSync, queuedCount, localeLimit } = await bootstrapLocaleBulkSync(shopify, {
+    await initBulkSync(shopify, {
       shopId,
       shopifyDomain: shopData.shopifyDomain || shopData.id,
       targetLocales
     });
 
-    if (localesToSync.length === 0) {
-      console.log('[Sync] Locale limit is 0. Skipping sync.');
-      return;
-    }
-
-    console.log(
-      `[Sync] Selected ${localesToSync.length}/${targetLocales.length} target locale(s). Limit: ${localeLimit || 'all'}.`
-    );
-    console.log(
-      `[Sync] Queued ${queuedCount} locale jobs for ${shopId}. Starting pool with concurrency ${MAX_CONCURRENT_BULK_OPERATIONS}.`
-    );
   } catch (e) {
     console.error('[Sync] General failure in syncAllLanguagesShopifyToFirestore:', e.message);
   }

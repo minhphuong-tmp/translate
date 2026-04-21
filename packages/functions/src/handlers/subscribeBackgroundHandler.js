@@ -1,5 +1,5 @@
-import { saveTranslationAnalytics } from '@functions/services/analyticsService';
-import { sendTranslationCompleteEmail } from '@functions/services/notificationService';
+import { saveTranslationAnalytics } from '@functions/services/analyticsBigQuery';
+import { sendTranslationCompleteEmail } from '@functions/services/notification';
 
 /**
  * Background handler for PubSub messages

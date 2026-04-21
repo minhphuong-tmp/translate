@@ -1,12 +1,8 @@
-import sgMail from '@sendgrid/mail';
-
-if (process.env.SENDGRID_API_KEY) {
-  sgMail.setApiKey(process.env.SENDGRID_API_KEY);
-}
+import { sendEmail } from '@functions/services/notification/sendGridEmailService';
 
 /**
  * Sends a notification email when a large translation task is completed.
- * 
+ *
  * @param {Object} params
  * @param {string} params.toEmail - Recipient email address
  * @param {string} params.shopDomain - The shop's Shopify domain
@@ -39,12 +35,12 @@ export async function sendTranslationCompleteEmail({ toEmail, shopDomain, locale
         <br />
         <p>Best regards,<br />Auto-Translate Task Team</p>
       </div>
-    `,
+    `
   };
 
   try {
-    await sgMail.send(msg);
+    await sendEmail(msg);
   } catch (error) {
-    void error;
+    console.error('[Notification] Failed to send translation complete email:', error.message);
   }
 }
