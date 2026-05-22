@@ -1,189 +1,237 @@
-# app-name
+# Translate AI - Shopify Translation App
 
-> Application tag line describe here
+Translate AI is a Shopify embedded app and Theme App Extension that helps merchants manage store languages and translate Shopify content with AI. The app syncs translatable resources from Shopify, stores translation data in Firestore, and provides an admin interface for reviewing, editing, and saving translations back to Shopify.
 
-## Preparation
+## Screenshots
 
-* [A Firebase account](https://firebase.google.com/)
+### Translation overview
 
-* A Firebase project
+![Translation overview](docs/screenshots/translation-overview.png)
 
-* [A Shopify partner account](https://www.shopify.com/partners)
+### Translation detail
 
-* A Shopify app in partner account
+![Translation detail](docs/screenshots/translation-detail.png)
+
+## Main Features
+
+- Manage Shopify store locales: view, add, publish/unpublish, and delete languages.
+- Sync Shopify translatable resources to Firestore.
+- Display translation progress by locale and resource group.
+- View and edit translation details for products, collections, pages, blogs, theme content, and store content.
+- Auto-translate selected content using an AI translation API.
+- Save translated content back to Shopify through the Admin GraphQL API.
+- Preserve Shopify Liquid tags and HTML structure during AI translation.
+- Process large Shopify data sets through Bulk Operation and background jobs.
+- Provide a customer-facing language switcher through Shopify Theme App Extension / storefront script.
+
+## Tech Stack
+
+### Frontend
+
+- React 18
+- Vite
+- Shopify Polaris
+- Shopify App Bridge
+- React Router
+- React Hooks and Context API
+- SCSS/Sass
+
+### Backend
+
+- Node.js 22
+- Firebase Cloud Functions v2
+- Koa.js / Koa Router
+- Firebase Admin SDK
+- Firestore
+- Google Cloud Pub/Sub
+- Google Cloud Tasks
+- Cloud Scheduler
+
+### Shopify & AI Integration
+
+- Shopify Admin API
+- Shopify GraphQL API
+- Shopify Bulk Operation API
+- Shopify Webhooks
+- Shopify OAuth
+- Shopify Theme App Extension
+- Liquid
+- Groq API / LLM translation
+
+### Tooling
+
+- Shopify CLI
+- Firebase CLI
+- Yarn Workspaces
+- ESBuild
+- ESLint / Prettier
+- Jest
+
+## Project Structure
+
+```txt
+.
+├── packages
+│   ├── assets        # React embedded admin app
+│   ├── functions     # Firebase Functions backend, API, services, repositories
+│   └── scripttag     # Customer-facing storefront script
+├── extensions
+│   └── theme-extension # Shopify Theme App Extension
+├── firestore-indexes # Firestore index generator and split scripts
+├── firestore.rules
+├── firebase.json
+└── shopify.app.toml
+```
+
+## Core Modules
+
+### Admin App
+
+The embedded admin app is located in `packages/assets`. It contains pages for translation overview, translation details, custom translation, and settings. The UI is built with Shopify Polaris and communicates with the backend through custom API hooks.
+
+### Firebase Functions API
+
+The backend is located in `packages/functions`. It exposes APIs for:
+
+- Translation overview and details
+- Auto translation
+- Saving translations
+- Locale management
+- Syncing Shopify resources
+- Custom translation management
+- Shopify OAuth and webhooks
+
+### Background Processing
+
+Large sync tasks are processed asynchronously using Cloud Tasks, Pub/Sub, and Shopify Bulk Operation. This helps avoid request timeouts and keeps Shopify API usage under control.
+
+### Storefront Script / Theme Extension
+
+The storefront part is located in `packages/scripttag` and `extensions/theme-extension`. It is responsible for injecting customer-facing translation functionality into the Shopify storefront.
 
 ## Installation
 
-* Choose a project staging for Firebase application
+### Prerequisites
+
+- Node.js 22
+- Yarn 4
+- Firebase CLI
+- Shopify CLI
+- Firebase project
+- Shopify Partner account and Shopify app
+- Groq API key for AI translation
+
+### 1. Install dependencies
+
+```bash
+yarn install
+```
+
+### 2. Select Firebase project
 
 ```bash
 firebase use --add
 ```
 
-* Configure all settings for Firebase development environment by creating a new file `.env` inside the `packages/functions` (copy from `.env.example`)
+### 3. Configure backend environment
+
+Create `packages/functions/.env` from `packages/functions/.env.example` and update the values:
 
 ```dotenv
-# Shopify Configuration
 SHOPIFY_API_KEY=<Shopify API Key>
 SHOPIFY_SECRET=<Shopify Secret>
 SHOPIFY_FIREBASE_API_KEY=<Firebase API Key>
-SHOPIFY_SCOPES=read_themes
+SHOPIFY_SCOPES=read_themes,write_translations,read_translations,read_locales,write_locales
 SHOPIFY_ACCESS_TOKEN_KEY=avada-apps-access-token
-
-# App Configuration
 APP_ENV=development
 APP_BASE_URL=<Your app base URL>
+GROQ_API_KEY=<Groq API Key>
 ```
 
-* Create a file `.env.development` with content in [packages/assets](/packages/assets)
+### 4. Configure frontend environment
+
+Create `packages/assets/.env.development` from `packages/assets/.env.example`:
 
 ```dotenv
-VITE_SHOPIFY_API_KEY=<Insert here>
-VITE_FIREBASE_API_KEY=<Insert here>
-VITE_FIREBASE_AUTH_DOMAIN=<Insert here>
-VITE_FIREBASE_PROJECT_ID=<Insert here>
-VITE_FIREBASE_STORAGE_BUCKET=<Insert here>
-VITE_FIREBASE_APP_ID=<Insert here>
-VITE_FIREBASE_MEASUREMENT_ID=<Insert here>
+VITE_SHOPIFY_API_KEY=<Shopify API Key>
+VITE_FIREBASE_API_KEY=<Firebase API Key>
+VITE_FIREBASE_AUTH_DOMAIN=<Firebase Auth Domain>
+VITE_FIREBASE_PROJECT_ID=<Firebase Project ID>
+VITE_FIREBASE_STORAGE_BUCKET=<Firebase Storage Bucket>
+VITE_FIREBASE_APP_ID=<Firebase App ID>
+VITE_FIREBASE_MEASUREMENT_ID=<Firebase Measurement ID>
 ```
 
-* Create an empty Firestore database
-* Deploy the Firestore default indexes
+### 5. Deploy Firestore rules and indexes
+
 ```bash
 firebase deploy --only firestore
 ```
 
 ## Development
 
-* To start to develop, please run 2 below commands
+Run Shopify app development server:
 
 ```bash
-npm run dev
+yarn dev
 ```
+
+Run Firebase Functions locally:
 
 ```bash
-GOOGLE_APPLICATION_CREDENTIALS=<Path to service-account.json> firebase serve
+GOOGLE_APPLICATION_CREDENTIALS=<path-to-service-account.json> firebase serve
 ```
 
-## Lint
-
-* All your files must be passed [ESLint](https://eslint.org/):
-
-To setup a git hook before committing to Gitlab, please run:
+Or run the configured emulator script:
 
 ```bash
-cp git-hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+yarn emulators
 ```
 
-## Where you can see all function logs
+## Build
 
-* You can see all logs from your functions by follow commands
+Build frontend and backend packages:
 
 ```bash
-firebase functions:log
+yarn predeploy
 ```
 
-* You also view in Web interface by access
+## Deployment
 
-![View all logs from Firebase web interface](https://i.imgur.com/SLYqnhS.png)
-
-## Common issues
-
-### When you open an embedded app in local, it can throw an error like that
-
-![Content Security Policy Error](https://raw.githubusercontent.com/baorv/faster-shopify-dev/master/screenshot.png)
-
-**Solution**
-
-Install [Disable Content-Security-Policy (CSP)](https://chrome.google.com/webstore/detail/disable-content-security/ieelmcmcagommplceebfedjlakkhpden) to disable CSP in Chromium browers
-
-### I got message `Unauthorized` after authentication
-
-**Solution**
-
-Go `https://console.firebase.google.com/u/0/project/{project-id}/settings/serviceaccounts/adminsdk`
-
-Click `Generate new private key`
-
-Use command to export global environment
+Deploy Firebase services:
 
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS=<Path to service-account.json>
+yarn deploy
 ```
 
-### I got message `PERMISSION_DENIED: Missing or insufficient permissions`
+Deploy Shopify app and extension:
 
-**Solution**
-
-Enable permission `Service Account Token Creator` for `user@appspot.gserviceaccount.com`
-
-![Enable Permission for appspot](https://firebasestorage.googleapis.com/v0/b/pdf-invoice-4717c.appspot.com/o/images%2Fdev-docs%2Fiam_enable_jwt_creator.png?alt=media&token=ea1a3c08-64e2-4519-a6fc-81620249dbbd)
-
-### I can't see `FIREBASE_MEASUREMENT_ID` in Firebase project
-
-**Solution**
-
-You can enable Analytics for your project from Firebase project
-
-![Enable Google Analytics on your app](https://firebasestorage.googleapis.com/v0/b/avada-development.appspot.com/o/images%2Fscreenshots%2Fenable_analytics.png?alt=media&token=559669e1-65d5-4e7b-b2dd-ce82517a262e)
-
-
-## AI-Assisted Development (Claude Code)
-
-This project supports agentic development workflows using Claude Code. See `CLAUDE.md` for detailed instructions.
-
-### Quick Commands
-
-| Command | Description |
-|---------|-------------|
-| `/plan [task]` | Create implementation plan for a feature |
-| `/fix [issue]` | Analyze and fix issues |
-| `/test` | Run tests and validate code quality |
-| `/debug [issue]` | Investigate and diagnose problems |
-| `/impact` | Analyze impact before merge request |
-| `/perf [target]` | Audit code for performance issues |
-| `/translate [feature]` | Update translations after adding labels |
-
-### Specialized Agents
-
-| Agent | Purpose |
-|-------|---------|
-| `planner` | Research and create implementation plans |
-| `debugger` | Investigate issues, analyze logs |
-| `tester` | Run tests, validate quality |
-| `code-reviewer` | Code review with Avada standards |
-| `security-auditor` | Security vulnerability analysis |
-| `performance-reviewer` | Audit performance and costs |
-| `shopify-app-tester` | MR impact and testing checklist |
-
-### Recommended Workflows
-
-**New Feature:**
-```
-/plan [feature] → implement → /test → /review → /impact
+```bash
+yarn deploy-shopify
 ```
 
-**Bug Fix:**
+## Useful Commands
+
+```bash
+# Start Shopify development mode
+yarn dev
+
+# Start Firebase emulators
+yarn emulators
+
+# Build Firestore indexes
+yarn firestore:build
+
+# Split Firestore indexes
+yarn firestore:split
+
+# Fix lint issues
+yarn eslint-fix
+
+# View Firebase function logs
+yarn logs
 ```
-/debug [issue] → /fix → /test
-```
 
-**Before Merge:**
-```
-/test → /review → /perf → /impact
-```
+## Notes
 
-### Skills Reference
-
-Skills documentation is available in `.claude/skills/` for:
-- `avada-architecture.md` - Project structure and coding standards
-- `firestore.md` - Firestore queries, batching, indexes
-- `bigquery.md` - Partitioning, clustering, cost control
-- `shopify-api.md` - API selection, bulk operations, webhooks
-- `backend.md` - Async patterns, functions config
-
-## TODO
-
-- [ ] Add testing
-- [x] CI/CD
-- [ ] Add document
+This project was built as a side project for learning and practicing Shopify app development, Firebase serverless architecture, Firestore data modeling, Shopify GraphQL/Bulk Operation, and AI translation integration.
